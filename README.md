@@ -1,8 +1,12 @@
 # Stilltype
 
+<img src="Resources/Brand/logo.png" width="100" alt="Stilltype logo">
+
+**Blazing-fast, private voice-to-text for Apple Silicon Macs.**
+
 **Hold ⌥⌘, speak, and release to paste at your cursor.** Stilltype is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both models come in the app, so everyday dictation works offline from the first launch.
 
-[**Download Stilltype 1.6 for Mac · 1.98 GB ZIP**](https://github.com/anurieli/stilltype/releases/download/v1.6/Stilltype-1.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
+[**Download Stilltype 1.6 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/stilltype/releases/download/v1.6/Stilltype-1.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
 ![Record and Settings on hover](Verification/Widget/hover.png) → ![Live waveform and recording timer](Verification/Widget/waveform.png)
 
