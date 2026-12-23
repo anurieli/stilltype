@@ -63,6 +63,35 @@ extension DesktopTests {
         try? rep.representation(using: .png, properties: [:])?.write(
           to: URL(fileURLWithPath: path).appendingPathComponent(name + ".png"))
       }
+      func clickCancel() throws {
+        let view = try #require(delegate.hud.contentView)
+        view.layoutSubtreeIfNeeded()
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        // Find the red button in the rendered widget so the simulated mouse
+        // click exercises its actual hit target in every expanded layout.
+        var columns = Set<Int>()
+        for y in 0..<bitmap.pixelsHigh {
+          for x in 0..<bitmap.pixelsWide {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+              color.redComponent > 0.8, color.greenComponent < 0.65,
+              color.blueComponent < 0.65, color.alphaComponent > 0.8
+            else { continue }
+            columns.insert(x)
+          }
+        }
+        let first = try #require(columns.min()), last = try #require(columns.max())
+        let point = view.convert(NSPoint(
+          x: CGFloat(first + last) / 2 / CGFloat(bitmap.pixelsWide) * view.bounds.width,
+          y: view.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+          let event = try #require(NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [], timestamp: s.uptime,
+            windowNumber: delegate.hud.windowNumber, context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1))
+          delegate.hud.sendEvent(event)
+        }
+      }
       try await waitFor({ s.ready }, 90)
       delegate.presentHUD(true)
       #expect(!delegate.window.isVisible && delegate.hud.isVisible)
@@ -125,6 +154,21 @@ extension DesktopTests {
       #expect(s.receipt == "Pasted" && s.previewText.isEmpty && delegate.hud.frame.width == 96)
       s.dismissReceipt()
       #expect(s.receipt.isEmpty && delegate.hud.isVisible && delegate.hud.frame.height == 20)
+      let entryCount = s.library.entries.count
+      for (locked, paused) in [(false, false), (true, false), (true, true)] {
+        s.gesture(.start)
+        if locked { s.gesture(.lock) }
+        if paused { s.act(.pause) }
+        #expect(s.phase == (paused ? .paused : .recording))
+        try await Task.sleep(nanoseconds: 100_000_000)
+        snapshot(paused ? "paused-cancel" : locked ? "locked-cancel" : "hold-cancel")
+        try clickCancel()
+        try await waitFor({ s.phase == .idle })
+        #expect(s.receipt == "Cancelled")
+        #expect(s.library.entries.count == entryCount)
+        #expect(try Files.fm.contentsOfDirectory(atPath: directory.appendingPathComponent("Temporary").path).isEmpty)
+        s.dismissReceipt()
+      }
       s.show(.retained, reason: .missingField, text: "Example")
       try await waitFor({ s.previewText.isEmpty }, 8)
       #expect(delegate.hud.isVisible && delegate.hud.frame.height == 20)

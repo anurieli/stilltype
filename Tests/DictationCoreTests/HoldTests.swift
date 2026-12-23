@@ -8,9 +8,10 @@ struct HoldTests {
     var r = HoldShortcut()
     var phase = Phase.idle, locked = false
     var start = BindingKey(10)
+    var cancel = BindingKey.escape
     mutating func event(_ e: KeyEvent) -> (HoldEffect?, Bool) {
       r.handle(
-        e, phase: phase, locked: locked, start: start, lock: .init(10, 49), cancel: .init(0, 53))
+        e, phase: phase, locked: locked, start: start, lock: .init(10, 49), cancel: cancel)
     }
   }
   @Test func releaseEitherModifierFinishesOnce() {
@@ -78,6 +79,27 @@ struct HoldTests {
     #expect(release.0 == .disarm)
     let late = d.r.fire()
     #expect(late == nil)
+  }
+  @Test func escapeDiscardsHoldAndLockedTakeWithoutFinishingOnRelease() {
+    for phase in [Phase.recording, .paused] {
+      var d = Driver()
+      d.cancel = .init(8, 51)
+      d.phase = phase
+      d.locked = true
+      _ = d.event(.flags(10))
+      let cancelled = d.event(.down(53, 10, false))
+      #expect(cancelled.0 == .cancel && cancelled.1)
+      d.phase = .idle
+      #expect(d.event(.up(53)).1)
+      #expect(d.event(.flags(0)).0 == nil)
+    }
+    var d = Driver()
+    _ = d.event(.flags(10))
+    _ = d.r.fire()
+    d.phase = .recording
+    let cancelled = d.event(.down(53, 10, false))
+    #expect(cancelled.0 == .cancel && cancelled.1)
+    #expect(d.event(.flags(0)).0 == nil)
   }
   @Test func lockWithAllKeysReportedTogether() {
     var d = Driver()

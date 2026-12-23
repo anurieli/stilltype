@@ -39,6 +39,7 @@ final class WidgetHost<Content: View>: NSHostingView<Content> {
 
 private let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
 private let night = Color(red: 0.075, green: 0.115, blue: 0.108)
+private let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
 
 /// Layered curves are driven by measured signal energy; there is no animation timer at rest.
 private struct Ribbon: View {
@@ -144,17 +145,12 @@ struct Indicator: View {
                   jade)
               }.help("Finish and insert")
             }
+            cancelButton
           } else if s.phase == .transcribing || s.phase == .cleaning {
             ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16)
             Text(s.phase == .transcribing ? "Transcribing" : "Cleaning up").font(
               .system(size: 12, weight: .medium))
-            Button {
-              s.act(.cancel)
-            } label: {
-              Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(
-                width: 22, height: 22
-              ).background(.white.opacity(0.09), in: Circle())
-            }.accessibilityLabel("Cancel dictation").help("Cancel · Esc")
+            cancelButton
           } else {
             Image(systemName: s.receiptIcon).foregroundStyle(jade)
             Text(s.receipt).font(.system(size: 12, weight: .medium)).lineLimit(1)
@@ -169,6 +165,17 @@ struct Indicator: View {
       Button("Quit Stilltype") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity)
+  }
+  private var cancelButton: some View {
+    Button {
+      s.act(.cancel)
+    } label: {
+      Image(systemName: "xmark.circle.fill")
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(cancelRed)
+        .frame(width: 24, height: 28)
+        .contentShape(Rectangle())
+    }.accessibilityLabel("Cancel dictation").help("Cancel · Esc")
   }
   private var preview: some View {
     VStack(alignment: .leading, spacing: 7) {

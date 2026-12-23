@@ -50,8 +50,9 @@ public struct HoldShortcut {
         dirty = true
         return (.lock, true)
       }
-      if contact == .speaking || contact == .pending {
-        if cancel.key == key && (flags & ~start.mods) == cancel.mods {
+      if contact == .speaking || contact == .pending || contact == .finishLocked {
+        let chord = BindingKey(flags & ~start.mods, key)
+        if chord == cancel || chord == .escape {
           consumed.insert(key)
           contact = .spent
           dirty = true
