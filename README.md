@@ -1,25 +1,37 @@
 # Stilltype
 
-**Local dictation for Apple Silicon. Hold ⌥⌘, speak, and release to paste at your cursor.**
+**Hold ⌥⌘, speak, and release to paste at your cursor.** Stilltype is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both models come in the app, so everyday dictation works offline from the first launch.
 
-Stilltype is an open-source alternative to Wispr Flow. Parakeet listens, a small local model cleans up the words, and a quiet widget above the Dock shows when the microphone is live. Your recordings, dictionary, corrections and models stay on your Mac. Open the Swift project in your editor or use the AI coding assistant of your choice.
+[**Download Stilltype 1.6 for Mac · 1.98 GB ZIP**](https://github.com/anurieli/stilltype/releases/download/v1.6/Stilltype-1.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
-**Built fully local, for fully local.**
+![Record and Settings on hover](Verification/Widget/hover.png) → ![Live waveform and recording timer](Verification/Widget/waveform.png)
 
-![The Stilltype widget with Record and Settings](Verification/Widget/hover.png)
+## Will it run on my Mac?
 
-## Get started
+Open **Apple menu → About This Mac**. Check the chip, memory and macOS version.
 
-Download the arm64 app for macOS 15 or later from [GitHub Releases](https://github.com/anurieli/stilltype/releases). It includes Parakeet TDT 0.6B v3, the Utter 1.7B cleanup model and the Metal runtime. If you have the app bundle, move Stilltype.app to Applications and open it. To build from source, run the packaging command below. The first build downloads the pinned models and dependencies. Everyday dictation works offline.
+| Check | What to look for |
+|---|---|
+| Chip | Apple M1 or later, including Pro, Max and Ultra. Apple Silicon versions of MacBook Air, MacBook Pro, Mac mini, iMac, Mac Studio and Mac Pro are eligible. The download is arm64 only. Intel Macs, iPhone, iPad, Windows and Linux are unsupported. |
+| Operating system | macOS 15 Sequoia or later |
+| Unified memory (RAM) | **16 GB recommended** for the default setup with other apps open. On an **8 GB** Mac, start with Verbatim or the optional 0.8B model if memory is tight. See [measurements](#models-and-writing) below. |
+| Free disk space | Allow **5 GB** to download and unzip. The ZIP is 1.98 GB and the extracted app is about 2.10 GB. You can remove the ZIP after installation. Extra models and retained audio need additional space. |
+| Audio input | A working microphone. On a desktop Mac, check that a USB mic, headset or display microphone is selected under **System Settings → Sound → Input**. |
 
-Warm recognition and cleanup took about an eighth of a second at the median on the test Mac Studio M3 Ultra. The benchmark includes individual outputs, latency distributions and model comparisons. [Quality and latency](BENCHMARK.md)
+The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The RAM guidance is an estimate. We haven’t established a minimum by testing 8 GB or 16 GB Macs.
 
 ## First dictation
 
-1. Grant permissions to the installed copy in Applications. If a previous build already appears in Accessibility and the shortcut stays unavailable, add the installed Stilltype.app with the + button. Use **Dictation → Set up** or **Settings → General** to see the live status. Enable **Microphone** for recording and **Accessibility** for keyboard shortcuts and insertion. macOS 27 may display the Accessibility permission pane as **Device Control and Data Access**. If **Keyboard** remains disabled, use its Enable button for Input Monitoring and reopen the app if macOS requests it.
-2. Wait for **On-device models ready**. Place the insertion point in a text field in another app.
-3. Hold Option and Command together and speak. Release either modifier to transcribe, clean and insert at the captured caret. For hands-free recording, press Space while holding the two modifiers, or press Option–Command–Space together. Release the keys and keep speaking. Tap the recording chord again or click the widget’s checkmark to finish. Space pauses and resumes a locked take. Esc cancels during recording or processing.
-4. A successful insertion shows **Pasted** for about one second, then the widget returns to idle. **Undo Last Paste** is available from the menu-bar icon for five seconds by default. **Paste Back** (Control–Command–V) inserts the most recent completed text at your current caret or replaces the current selection, including after you click a different field. That retrieval action uses your saved correction when one exists.
+1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **Stilltype-1.6-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **Stilltype.app** to **Applications**, then open that copy.
+2. **Handle the first launch.** Version 1.6 is ad-hoc signed and lacks Apple notarization. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
+3. **Allow the microphone.** Click **Allow** when asked. In Stilltype, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Enable** beside the relevant row.
+4. **Enable Accessibility** for Stilltype under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets Stilltype listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Enable**, click it and allow **Input Monitoring** if prompted. Reopen Stilltype if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+5. **Wait for “On-device models ready.”** Parakeet and Utter load automatically. You can skip the Models tab. The packaged app needs no account, API key, Terminal commands, Xcode, Python or separate model server.
+6. **Try it in TextEdit.** Create a blank document and click inside it. Hold **Option + Command** together until the waveform appears. Say **“Hello comma John period”** and release either key. Keep the cursor in place while Stilltype finishes. You should see **Hello, John.** in the document and a brief **Pasted** confirmation above the Dock.
+
+To try **Paste Back**, click a different text field and press **Control + Command + V**. The latest transcript goes at the new caret or replaces the selection. A saved correction takes precedence.
+
+## Shortcuts and widget
 
 | Action | Default | Availability |
 |---|---|---|
@@ -30,29 +42,89 @@ Warm recognition and cleanup took about an eighth of a second at the median on t
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
 | Paste Back | ⌃ ⌘ V | Idle |
 
-**Settings → Shortcuts** records replacement chords and offers the earlier tap-to-toggle interaction. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture cancels a pending hold. A later conflicting key cancels an unlatched recording and passes through. Repeats are consumed for active commands.
+**Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture cancels a pending hold. A later conflicting key cancels an unlatched recording and passes through. Repeats are consumed for active commands.
+
+For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
 
 The dormant widget sits above the Dock across Spaces. During capture it expands into a live audio waveform with elapsed time. Hover over the dormant widget for Record and Settings. The gear opens Settings, which includes permissions and shortcuts. These controls retract when the pointer leaves. Clicking Record starts a hands-free take. Pause, Resume and Finish are available during a hands-free take. Click × or press Esc to cancel transcription or cleanup. Closing the studio window leaves the widget and global shortcuts running. Use **Settings → General → Show menu bar icon** to hide or restore the status item. The widget gear and reopening Stilltype from Applications both open the studio. Right-click the widget for Settings, Quit and an active Undo Last Paste action.
 
+## Spoken commands
+
+Say the commands in English. The command parser runs before AI cleanup, so you can use spoken punctuation and layout even in Verbatim mode. The examples below show the formatting step. Light and Polished can also adjust capitalization and punctuation.
+
+| Say | Result |
+|---|---|
+| Hello comma John period | Hello, John. |
+| What is an Oxford comma question mark | What is an Oxford comma? |
+| She said quote hello quote | She said "hello" |
+| Note open parentheses beta close parentheses | Note (beta) |
+| One new line two | One<br>two |
+| First new paragraph Second | First<br><br>Second |
+| Bullet point milk bullet point tea | • milk<br>• tea |
+| Ship it. Wait until tomorrow scratch that | Ship it. |
+
+- **Punctuation** — Say *comma*, *period* or *full stop*, *question mark*, *exclamation mark*, *colon* or *semicolon*. The parser handles common cases where recognition already added a mark.
+- **Quotations** — Say *quote* twice in the same take to surround a phrase. You can also say *open quote* and *close quote*, *end quote* or *unquote*. Say *the word quote* when discussing the word itself.
+- **Layout** — Say *new line* alone for a single break, at the end of a sentence to leave the cursor on the next line, or twice for a blank line. *Newline*, *next line* and *line break* also work. Say *the word new line* to keep the words. *Bullet point* creates a plain-text bullet.
+- **Corrections** — Say *scratch that* to remove the preceding phrase in the current take. To undo text you already inserted, use **Undo Last Paste** within the undo window.
+
 ## Models and writing
 
-**Settings → Models** switches the warm cleanup worker. The default is the Utter Qwen3-1.7B dictation fine-tune in Q6_K. The three Qwen3.5 Q4_K_M alternatives can be installed individually. All three were also installed on the build Mac. The app checks the pinned SHA-256 before publishing a downloaded model. Core ML handles speech and llama.cpp handles Metal cleanup. Only the chosen cleanup model is warmed by each app instance.
+**Start with the defaults.** Parakeet TDT 0.6B v3 turns speech into text using Core ML. Stilltype applies spoken commands and your dictionary, then Utter Qwen3-1.7B edits the text locally using Metal. The selected cleanup model stays warm between dictations. The default pair took a median **125 ms** for recognition plus cleanup on 13 short recordings on the M3 Ultra. That timing excludes speaking and insertion. [Benchmark and examples](BENCHMARK.md)
 
-- **Verbatim** applies explicit English spoken commands and dictionary expansions and preserves the rest of the ASR text.
-- **Light** removes disfluencies and makes minimal grammar, punctuation and spelling edits.
-- **Polished** also improves sentence flow. The prompt instructs the model to preserve the original language, details, intent and register.
+### Choose how much editing you want
 
-The command parser handles comma, period/full stop, question mark, exclamation mark, colon, semicolon, open/close parentheses, open/close quote, new line, new paragraph, bullet point and scratch that. The last command removes the preceding clause or sentence. Recognition may already have converted a spoken command to punctuation. The parser handles duplicated engine punctuation and common literal contexts such as “Oxford comma.” Say **quote hello quote** for `"hello"`. **End quote** and **unquote** also close a quotation. **The word quote** keeps the word. Say **new line** on its own for a single line break, or **one new line two** for two lines. **The word new line** keeps the words. Line breaks at either end, consecutive breaks, and the spellings “newline” and “new-line” are supported. Cleanup edits the text on each line and preserves the line separators. The app checks numbers, protected spellings, negation, formatting, questions and some language changes before accepting a rewrite. Ambiguous speech and model edits can still require correction.
+Go to **Settings → General → Cleanup**.
 
-**Dictionary** accepts spoken and written forms for names, companies, terms, abbreviations, spellings, phrases and expansions. Longer matching phrases take precedence. Replacements are applied in one pass. **Settings → Profiles** maps an app bundle ID to email, messaging, coding, notes or AI-prompt preferences. Use **Choose application…** to fill in a bundle ID.
+| Mode | What happens |
+|---|---|
+| Verbatim | Keeps the recognizer’s words, applies commands and dictionary entries, and skips the cleanup model. Uses the least memory. |
+| Light (default) | Removes filler words and stutters, resolves clear self-corrections and makes small spelling, grammar and punctuation edits. |
+| Polished | Also smooths sentence structure and flow. Review names, numbers and technical wording in History when precision matters. |
+
+For example, *“Um, let’s schedule it for Tuesday, actually no, Wednesday at five period”* can become **“Let’s schedule it for Wednesday at five.”** The model is instructed to preserve the original language. Stilltype checks details such as numbers, negation and dictionary spellings and can fall back to the rule-based version. Ambiguous edits may still need correction.
+
+### Optional cleanup models
+
+For a different model, finish the current recording, open **Settings → Models**, click **Download** beside one model, then **Select** when the download finishes. Wait for **On-device models ready**. Use Light or Polished to see the effect of changing models. To switch back, select **Utter · 1.7B**. Parakeet stays in place throughout.
+
+| Cleanup model | Additional download | Observed peak RAM with Parakeet | When to try it |
+|---|---:|---:|---|
+| Utter · 1.7B | Included | 2.49 GiB | Start here for everyday dictation. Matched 26 of 28 reference edits. |
+| Qwen3.5 · 0.8B | 533 MB | 0.99 GiB | Smallest cleanup model when memory is tight |
+| Qwen3.5 · 2B | 1.28 GB | 1.67 GiB | Try a larger Qwen with less memory use than Utter in this test |
+| Qwen3.5 · 4B | 2.74 GB | 3.28 GiB | Try a larger multilingual model if you have memory to spare |
+
+These figures are the highest sampled sum of resident memory for Stilltype 1.6 and its child processes during one short “Hello, John” workflow per model. We sampled roughly every 100 ms on the 96 GB test Mac. Shared pages may count twice, and longer recordings, GPU allocations and other apps change total memory needs. The figures describe a single workload.
+
+Only optional model downloads need internet access after installation. The app verifies each download against a pinned SHA-256 and stores it locally. Installed alternatives use disk space even while inactive. Check **Settings → Storage** for totals.
+
+### Personalize the result
+
+- In **Dictionary**, add a spoken form and a written form for a name, company, abbreviation, technical term or phrase. For example, map *project home* to a frequently used URL. Longer matches take priority.
+- In **Settings → Profiles**, enable **Apply formatting by destination app**, click **Choose application…**, pick a style and click **Save**. You can use different styles for email, messaging, code, notes and AI prompts.
+- To change the app itself, open the Swift package in Xcode or your preferred editor. The [command parser and cleanup prompts](Sources/DictationCore/Formatting.swift) are a starting point for changes with your AI coding assistant.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| Holding ⌥⌘ does nothing | Hold both keys until the waveform appears. Confirm all three rows in **Settings → General** are enabled. Check **Settings → Shortcuts** for changes or conflicts. |
+| Stilltype is already enabled but shortcuts fail after updating | Quit Stilltype. In **Privacy & Security → Accessibility**, remove the old Stilltype entry and use **+** to add the copy in Applications. Turn it on and reopen the app. Ad-hoc builds can require fresh approval. |
+| No speech is detected | Check **System Settings → Sound → Input**. Speak and confirm the input meter moves. Verify the app’s Microphone permission. |
+| A preview appears instead of a paste | Click an editable field and press **⌃⌘V**. If the app cannot verify the field, use **Copy** and paste manually. Some web editors expose limited accessibility information. |
+| A model won’t load | Check free space and open **Settings → Models → Retry model preparation** if shown. For a failed optional download, reconnect and retry or select bundled Utter. Verbatim can run with speech recognition alone. |
+| You closed the window or hid the menu icon | Hover above the Dock and click the gear, or reopen Stilltype from Applications. Right-click the widget to quit. |
 
 ## Insertion and undo
 
 Stilltype retains the destination application, window, focused accessibility element, text and UTF-16 selection when recording starts. It rechecks the field immediately before making a targeted selected-text edit and verifies the result. Supported fields receive a single edit. Direct selected-text insertion leaves the clipboard untouched. For readable text controls that delegate edits to their Paste handler, Stilltype can post one process-targeted paste, verify the new value and restore the previous clipboard only while it still owns the temporary contents. It skips this path for concealed, unmaterializable or oversized clipboard contents.
 
-When the original application, window, field, selection or content changes, or the editor cannot accept a verifiable edit, Stilltype preserves the transcript and opens a six-second preview above the Dock. The card shows the text, Copy, a dismiss button and a shrinking time bar. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path. Automatic insertion support depends on the target app’s macOS Accessibility implementation.
+When the original application, window, field, selection or content changes, or the editor cannot accept a verifiable edit, Stilltype preserves the transcript and opens a six-second preview above the Dock. The card shows the text, Copy, a dismiss button and a shrinking time bar. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
 
-Undo targets the recorded field and inserted span. It checks the deadline, focus, expected full text and selection and restores replaced text where applicable. It never sends a global Command–Z. The countdown is adjustable from zero to 30 seconds.
+![Clipboard fallback with a copy button and a countdown bar](Verification/Widget/fallback.png) Automatic insertion support depends on the target app’s macOS Accessibility implementation.
+
+Undo targets the recorded field and inserted span. It checks the deadline, focus, expected full text and selection and restores replaced text where applicable. It never sends a global Command–Z. Choose **Undo Last Paste** from the menu bar or right-click the widget. The default window is five seconds. Adjust it from zero to 30 seconds in **Settings → General**.
 
 ## History and approved examples
 
