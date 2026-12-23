@@ -167,6 +167,52 @@ private final class Board: ClipboardSink {
   }
 }
 struct DeliveryTests {
+  @Test func nativePasteAcceptsChangingOrUnavailableAccessibilityText() throws {
+    final class NativeEditor: NativePasteAccess {
+      var usesNativePaste = true
+      var current = true
+      var state: FieldState? = FieldState("Original", NSRange(location: 8, length: 0))
+      var pasted = [String]()
+      func read() -> FieldState? { state }
+      func select(_ range: NSRange) -> Bool { false }
+      func replaceSelected(_ text: String) -> Bool { false }
+      func isPasteTargetCurrent() -> Bool { current }
+      func paste(_ text: String, before: FieldState?) -> NativePasteResult {
+        pasted.append(text)
+        return .dispatched
+      }
+    }
+    let editor = NativeEditor(), clipboard = Board(), delivery = Delivery()
+    let original = try #require(Destination(editor))
+    editor.state = FieldState("New terminal output", NSRange(location: 19, length: 0))
+    let id = UUID()
+    guard case .pasteDispatched = delivery.send("Hello", id: id, to: original,
+      clipboard: clipboard, now: 0, countdown: 5) else {
+      Issue.record("Native Paste should tolerate changing accessibility text")
+      return
+    }
+    #expect(delivery.lastReason == .pasteDispatched)
+    guard case .duplicate = delivery.send("Hello", id: id, to: original,
+      clipboard: clipboard, now: 0, countdown: 5) else {
+      Issue.record("An unconfirmed native paste must not be repeated")
+      return
+    }
+    editor.state = nil
+    let unreadable = try #require(Destination(editor))
+    guard case .pasteDispatched = delivery.send("Again", id: UUID(), to: unreadable,
+      clipboard: clipboard, now: 0, countdown: 5) else {
+      Issue.record("An unreadable focused editor should receive native Paste")
+      return
+    }
+    editor.current = false
+    guard case .clipboard = delivery.send("Different focus", id: UUID(), to: unreadable,
+      clipboard: clipboard, now: 0, countdown: 5) else {
+      Issue.record("Changed focus must use clipboard fallback")
+      return
+    }
+    #expect(editor.pasted == ["Hello", "Again"])
+    #expect(clipboard.value == "Different focus")
+  }
   @Test func originalUnchangedFieldCanReceivePasteAfterFocusReturns() throws {
     let field = FakeField()
     let board = Board()
