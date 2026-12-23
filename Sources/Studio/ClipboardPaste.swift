@@ -50,7 +50,7 @@ enum ClipboardPaste {
     up.postToPid(target.pid)
     let deadline = ProcessInfo.processInfo.systemUptime + 0.48
     repeat {
-      if target.showsValue(expected) {
+      if target.showsValue(expected, before: before, inserted: text) {
         restoreIfOwned()
         return true
       }

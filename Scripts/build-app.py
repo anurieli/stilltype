@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".stilltype-build-") as 
     run("iconutil","-c","icns",iconset,"-o",resources/"Stilltype.icns")
     with (contents/"Info.plist").open("wb") as f:
         plistlib.dump(dict(CFBundleName="Stilltype",CFBundleDisplayName="Stilltype",CFBundleExecutable="Stilltype",
-            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.6",CFBundleVersion="7",
+            CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.6.1",CFBundleVersion="8",
             CFBundlePackageType="APPL",CFBundleIconFile="Stilltype",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSInputMonitoringUsageDescription="Recognize your dictation shortcuts when you are typing in another app."),f)

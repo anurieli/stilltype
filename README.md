@@ -120,7 +120,9 @@ Only optional model downloads need internet access after installation. The app v
 
 Stilltype retains the destination application, window, focused accessibility element, text and UTF-16 selection when recording starts. It rechecks the field immediately before making a targeted selected-text edit and verifies the result. Supported fields receive a single edit. Direct selected-text insertion leaves the clipboard untouched. For readable text controls that delegate edits to their Paste handler, Stilltype can post one process-targeted paste, verify the new value and restore the previous clipboard only while it still owns the temporary contents. It skips this path for concealed, unmaterializable or oversized clipboard contents.
 
-When the original application, window, field, selection or content changes, or the editor cannot accept a verifiable edit, Stilltype preserves the transcript and opens a six-second preview above the Dock. The card shows the text, Copy, a dismiss button and a shrinking time bar. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
+Only when Stilltype finds no usable input field at the start does it open a six-second preview above the Dock. The card shows the text, Copy, a dismiss button and a shrinking time bar. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
+
+A confirmed paste flashes **Pasted** for under a second. If focus or the selection changes before insertion, Stilltype skips the edit and shows a short status without the transcript. If the editor does not report the result of an attempted paste, the widget returns quietly to idle. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
 
 ![Clipboard fallback with a copy button and a countdown bar](Verification/Widget/fallback.png) Automatic insertion support depends on the target app’s macOS Accessibility implementation.
 

@@ -317,7 +317,7 @@ enum Page: String, CaseIterable {
       let result = delivery.send(latest.correction ?? latest.clean, id: UUID(), to: destinationProvider(),
                                  clipboard: clipboard, now: uptime, countdown: library.preferences.undoSeconds)
       log(.pasteBack, session: latest.id, outcome: delivery.lastReason.rawValue)
-      show(result, text: latest.correction ?? latest.clean)
+      show(result, reason: delivery.lastReason, text: latest.correction ?? latest.clean)
       return
     }
     switch action {
@@ -488,7 +488,7 @@ enum Page: String, CaseIterable {
           countdown: prefs.undoSeconds)
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
         destination = nil
-        show(result, text: output)
+        show(result, reason: delivery.lastReason, text: output)
       } catch {
         guard state.id == token else { return }
         file = nil
@@ -526,7 +526,7 @@ enum Page: String, CaseIterable {
     onMenu()
     onHUD(true)
   }
-  func show(_ result: DeliveryResult, text: String) {
+  func show(_ result: DeliveryResult, reason: DeliveryReason, text: String) {
     switch result {
     case .inserted(let token):
       toast("Pasted", "checkmark")
@@ -536,10 +536,21 @@ enum Page: String, CaseIterable {
       receiptUntil = uptime + 0.95
       onMenu()
     case .clipboard, .retained:
+      // Editors can reformat a successful paste or stop exposing their value.
+      // Never reveal the transcript or claim failure on an inconclusive readback.
+      if reason == .editUnconfirmed {
+        dismissReceipt()
+        onMenu()
+        return
+      }
       let copied: Bool
       if case .clipboard = result { copied = true } else { copied = false }
       toast(
         copied ? "Copied to clipboard" : "Saved in History", copied ? "doc.on.clipboard" : "clock")
+      guard reason == .missingField else {
+        receiptUntil = uptime + 0.95
+        return
+      }
       previewText = text
       previewFraction = 1
       receiptSpan = 6

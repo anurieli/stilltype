@@ -103,10 +103,29 @@ extension DesktopTests {
       snapshot("fallback")
       s.copyPreview()
       #expect(s.receipt == "Copied" && s.previewText.isEmpty)
-      s.show(.retained, text: "Example")
+      s.show(.retained, reason: .missingField, text: "Example")
+      // An editor accepts Paste but drops AX readback. Exercise the actual
+      // Paste Back route with a stale preview already on screen.
+      final class OpaqueEditor: FieldAccess {
+        var inserted = ""
+        func read() -> FieldState? {
+          inserted.isEmpty ? FieldState("", NSRange(location: 0, length: 0)) : nil
+        }
+        func replaceSelected(_ text: String) -> Bool { inserted = text; return true }
+        func select(_ range: NSRange) -> Bool { false }
+      }
+      let editor = OpaqueEditor()
+      s.destinationProvider = { Destination(editor) }
+      s.act(.recall)
+      #expect(editor.inserted == "Hello, John.")
+      #expect(s.receipt.isEmpty && s.previewText.isEmpty && delegate.hud.frame.height == 20)
+      s.show(.clipboard, reason: .targetChanged, text: "Example")
+      #expect(s.previewText.isEmpty && delegate.hud.frame.height <= 42)
+      s.show(.inserted(nil), reason: .confirmed, text: "Example")
+      #expect(s.receipt == "Pasted" && s.previewText.isEmpty && delegate.hud.frame.width == 96)
       s.dismissReceipt()
       #expect(s.receipt.isEmpty && delegate.hud.isVisible && delegate.hud.frame.height == 20)
-      s.show(.retained, text: "Example")
+      s.show(.retained, reason: .missingField, text: "Example")
       try await waitFor({ s.previewText.isEmpty }, 8)
       #expect(delegate.hud.isVisible && delegate.hud.frame.height == 20)
       s.onHUD = { _ in }

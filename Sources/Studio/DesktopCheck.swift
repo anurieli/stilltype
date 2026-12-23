@@ -163,12 +163,12 @@ import DictationCore
       guard s.previewText.isEmpty, s.receipt == "Copied", s.clipboard.contains(preview) else {
         throw Issue("Preview copy failed.")
       }
-      s.show(.retained, text: preview)
+      s.show(.retained, reason: .missingField, text: preview)
       s.dismissReceipt()
       guard !window.isVisible, hud.isVisible, hud.frame.height <= 24 else {
         throw Issue("Dismiss did not return to the dormant widget.")
       }
-      s.show(.retained, text: preview)
+      s.show(.retained, reason: .missingField, text: preview)
       stage = "preview expiration"
       try await wait({ s.previewText.isEmpty && s.receipt.isEmpty }, seconds: 8)
       try Verification.write(

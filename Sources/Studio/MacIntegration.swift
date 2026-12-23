@@ -101,14 +101,25 @@ final class AXField: FieldAccess {
   }
   // A receipt may read the original field after a focus transition. All writes
   // and every undo still require the original window, field and selection.
-  func showsValue(_ expected: String) -> Bool {
+  func showsValue(_ expected: String, before: FieldState, inserted: String) -> Bool {
     guard let value = attribute(field, kAXValueAttribute) as? String else { return false }
     if value == expected { return true }
     func displayedText(_ text: String) -> String {
       text.replacingOccurrences(of: "\r\n", with: "\n")
         .replacingOccurrences(of: "\u{00a0}", with: " ")
     }
-    return displayedText(value) == displayedText(expected)
+    if value == before.value { return false }
+    if displayedText(value) == displayedText(expected) { return true }
+    // Rich editors may rewrite whitespace or add a trailing paragraph. Match
+    // the insertion at its original position, never an unrelated occurrence.
+    func compact(_ string: String) -> String {
+      string.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+    let prefix = (before.value as NSString).substring(to: before.range.location)
+    let needle = compact(prefix + inserted)
+    let actual = compact(value)
+    guard !compact(inserted).isEmpty, !compact(before.value).hasPrefix(needle) else { return false }
+    return actual.hasPrefix(needle)
   }
   func insert(_ text: String, replacing before: FieldState, expected: String) -> Bool {
     guard read() == before else { return false }
@@ -116,7 +127,7 @@ final class AXField: FieldAccess {
     _ = replaceSelected(text)
     let deadline = ProcessInfo.processInfo.systemUptime + 0.32
     repeat {
-      if showsValue(expected) { return true }
+      if showsValue(expected, before: before, inserted: text) { return true }
       Thread.sleep(forTimeInterval: 0.01)
     } while ProcessInfo.processInfo.systemUptime < deadline
     return false
