@@ -6,7 +6,7 @@
 
 **Hold ⌥⌘, speak, and release to paste at your cursor.** Stilltype is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both models come in the app, so everyday dictation works offline from the first launch.
 
-[**Download Stilltype 1.6.5 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/stilltype/releases/download/v1.6.5/Stilltype-1.6.5-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
+[**Download Stilltype 1.6.6 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/stilltype/releases/download/v1.6.6/Stilltype-1.6.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
 ![Record and Settings on hover](Verification/Widget/hover.png) → ![Live waveform and recording timer](Verification/Widget/waveform.png)
 
@@ -26,7 +26,7 @@ The tested machine was an M3 Ultra Mac Studio with 96 GB of unified memory. The 
 
 ## First dictation
 
-1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **Stilltype-1.6.5-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **Stilltype.app** to **Applications**, then open that copy.
+1. **Install the app.** Download the ZIP above. If you’re on the releases page, choose **Stilltype-1.6.6-macOS-arm64.zip** under Assets. The two “Source code” archives are for developers. Double-click the ZIP, drag **Stilltype.app** to **Applications**, then open that copy.
 2. **Handle the first launch.** Version 1.6 is ad-hoc signed and lacks Apple notarization. If macOS says it can’t verify the developer, first confirm that you downloaded the official release and trust it. After attempting to open the app, go to **System Settings → Privacy & Security → Open Anyway** and confirm. This applies to the unverified-developer prompt only. [Apple’s guide](https://support.apple.com/en-us/102445)
 3. **Allow the microphone.** Click **Allow** when asked. In Stilltype, open **Settings → General** to check all three permission rows. If you missed a prompt, click **Enable** beside the relevant row.
 4. **Enable Accessibility** for Stilltype under **System Settings → Privacy & Security**. On macOS 27, the pane may be called **Device Control and Data Access**. This lets Stilltype listen for shortcuts, identify the selected text and insert the result. If **Keyboard** still shows **Enable**, click it and allow **Input Monitoring** if prompted. Reopen Stilltype if macOS asks. [Apple’s permission guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
@@ -179,7 +179,7 @@ open -n -W -a "$APP" --args --verify-desktop \
   "$PWD/Verification/Audio/dictation-1.wav" "$PWD/.cache/StilltypeTestEditor" "$PWD/desktop.json"
 ```
 
-Append `--web` after the desktop report path to exercise a real WebKit textarea. Both desktop variants close the studio and check the persistent widget, hands-free lock, pause/resume, automatic insertion, Paste Back into a second selected field and the timed clipboard preview.
+Append `--web` after the desktop report path to exercise a real WebKit textarea. Both desktop variants close the studio and check the persistent widget, hands-free lock, pause/resume, automatic insertion, changing the selected field during processing, Paste Back into a second selected field and the timed clipboard preview.
 
 To run the separate integration tests against two native fields, two WebKit fields, and the widget, grant Accessibility to the test runner and use the following command. The foreground tests require an uninterrupted desktop while they open and close their test editors.
 
