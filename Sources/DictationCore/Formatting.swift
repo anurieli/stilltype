@@ -70,7 +70,8 @@ public enum FormatterEngine {
           out = out.replacing(pattern: #"[\t ,.]+$"#, with: "")
           out += (out.isEmpty || out.hasSuffix("\n") ? "" : " ") + token
         } else if token == "»" || token == ")" {
-          out = out.replacing(pattern: #"[ \t]+$"#, with: "") + token
+          let explicitMark = afterCommand && prefix.trimmingCharacters(in: .whitespaces).isEmpty
+          out = out.replacing(pattern: explicitMark ? #"[ \t]+$"# : #"[ \t,]+$"#, with: "") + token
         } else if token.hasPrefix("\n") {
           out = out.replacing(pattern: #"[\t ,]+$"#, with: "")
           out += out.isEmpty && token == "\n• " ? "• " : token

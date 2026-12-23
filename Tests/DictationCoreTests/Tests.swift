@@ -282,6 +282,8 @@ struct SpokenQuoteTests {
   @Test func pairedExplicitAndLiteralQuotes() {
     for (input, expected) in [
       ("Quote.", "\""), ("She said quote hello quote.", "She said \"hello\""),
+      ("She said, quote, hello, quote.", "She said \"hello\""),
+      ("Quote hello comma quote", "\"hello,\""),
       ("Quote hello period end quote", "\"hello.\""),
       ("Quote yes question mark unquote new line quote no exclamation mark quote", "\"yes?\"\n\"no!\""),
       ("The word quote is a noun.", "The word quote is a noun."),
