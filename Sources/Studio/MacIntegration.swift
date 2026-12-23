@@ -25,8 +25,9 @@ private func isWebField(_ field: AXUIElement) -> Bool {
   return false
 }
 final class AXField: NativePasteAccess {
-  let pid: pid_t, app: AXUIElement, field: AXUIElement, window: AXUIElement
-  let direct: Bool
+  let pid: pid_t, app: AXUIElement, field: AXUIElement
+  let window: AXUIElement?
+  private(set) var direct: Bool
   private let terminal: Bool
   var usesNativePaste: Bool { !direct }
   static func prepareAccessibility(for application: NSRunningApplication?) {
@@ -38,15 +39,27 @@ final class AXField: NativePasteAccess {
     _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     _ = attribute(app, kAXFocusedUIElementAttribute)
   }
-  private static func editor(in app: AXUIElement) -> AXUIElement? {
-    guard let focus = element(attribute(app, kAXFocusedUIElementAttribute)) else { return nil }
+  private static func editor(in app: AXUIElement, pid: pid_t) -> AXUIElement? {
+    // Some web views publish focus on the system-wide AX element before the
+    // application's focused-element attribute catches up.
+    let system = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(system, 0.15)
+    let focus = element(attribute(app, kAXFocusedUIElementAttribute))
+      ?? element(attribute(system, kAXFocusedUIElementAttribute))
+    guard let focus else { return nil }
+    var owner: pid_t = 0
+    guard AXUIElementGetPid(focus, &owner) == .success, owner == pid else { return nil }
     var current: AXUIElement? = focus
     for _ in 0..<8 {
       guard let node = current else { break }
       if attribute(node, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole { return nil }
       let role = attribute(node, kAXRoleAttribute) as? String ?? ""
       let editable = attribute(node, "AXEditable") as? Bool ?? false
-      if [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || editable {
+      var writable: DarwinBoolean = false
+      let selectedTextWritable =
+        AXUIElementIsAttributeSettable(node, kAXSelectedTextAttribute as CFString, &writable)
+        == .success && writable.boolValue
+      if [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || editable || selectedTextWritable {
         return node
       }
       current = element(attribute(node, kAXParentAttribute))
@@ -62,33 +75,35 @@ final class AXField: NativePasteAccess {
     terminal = front.bundleIdentifier == "com.apple.Terminal"
     app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.25)
-    var focused = Self.editor(in: app)
+    var focused = Self.editor(in: app, pid: pid)
     if focused == nil {
       _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
       _ = AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-      focused = Self.editor(in: app)
+      focused = Self.editor(in: app, pid: pid)
     }
-    guard let focused, let win = element(attribute(app, kAXFocusedWindowAttribute)),
+    guard let focused,
       attribute(focused, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole
     else { return nil }
     var writable: DarwinBoolean = false
     direct =
       !terminal && AXUIElementIsAttributeSettable(focused, kAXSelectedTextAttribute as CFString, &writable)
       == .success && writable.boolValue && !isWebField(focused)
-    let role = attribute(focused, kAXRoleAttribute) as? String ?? ""
-    let editable = attribute(focused, "AXEditable") as? Bool ?? false
-    guard direct || [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || editable
-    else { return nil }
     field = focused
-    window = win
+    window = element(attribute(app, kAXFocusedWindowAttribute))
     AXUIElementSetMessagingTimeout(field, 0.25)
+    // An editor can report SelectedText as writable but fail to provide a
+    // usable value or caret. Its native Paste handler can still insert text.
+    if direct, read()?.valid != true { direct = false }
   }
   func isPasteTargetCurrent() -> Bool {
     guard AXIsProcessTrusted(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-      let current = Self.editor(in: app), CFEqual(current, field),
-      let win = element(attribute(app, kAXFocusedWindowAttribute)), CFEqual(win, window)
+      let current = Self.editor(in: app, pid: pid), CFEqual(current, field)
     else { return false }
-    return true
+    if let window {
+      guard let win = element(attribute(app, kAXFocusedWindowAttribute)), CFEqual(win, window)
+      else { return false }
+    }
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
   }
   func read() -> FieldState? {
     // Terminal's AXValue contains the entire changing screen and scrollback,
@@ -213,7 +228,6 @@ final class Keys {
   var pending: DispatchWorkItem?
   var bindings = BindingKey.defaults
   var phase: () -> Phase = { .idle }
-  var typedDuringCapture = false
   var onAction: (Action) -> Void = { _ in }
   var learn: ((BindingKey) -> Void)?
   private var learnMods = 0
@@ -299,9 +313,6 @@ final class Keys {
         input, time: ProcessInfo.processInfo.systemUptime, phase: keys.phase(),
         bindings: regular)
       if let action { DispatchQueue.main.async { keys.onAction(action) } }
-      if type == .keyDown && !consume && keys.phase() != .idle {
-        keys.typedDuringCapture = true
-      }
       return consume ? nil : Unmanaged.passUnretained(event)
     }
     guard

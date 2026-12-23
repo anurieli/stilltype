@@ -90,7 +90,7 @@ enum Page: String, CaseIterable {
     onOpenStudio(page)
   }
   var onMenu: () -> Void = {}
-  private var state = Session(), destination: Destination?, ticket: UndoTicket?, file: URL?,
+  private var state = Session(), ticket: UndoTicket?, file: URL?,
     inFlight: Task<Void, Never>?
   private var capturedApp = "", capturedBundle = "", receiptUntil: Double = 0, undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
@@ -151,9 +151,9 @@ enum Page: String, CaseIterable {
           let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
           Task { @MainActor in
             guard let self else { return }
-            if self.phase == .idle && self.access { AXField.prepareAccessibility(for: app) }
-            // Keep the recorded field through transient activation changes.
-            // Delivery checks the original app, window, field, text and selection.
+            if self.access, app?.processIdentifier == NSWorkspace.shared.frontmostApplication?.processIdentifier {
+              AXField.prepareAccessibility(for: app)
+            }
             if self.ticket != nil {
               self.ticket = nil
               self.remaining = 0
@@ -384,12 +384,11 @@ enum Page: String, CaseIterable {
       try recorder.start(path)
       file = path
       _ = state.apply(.toggle)
-      log(.recordingStarted, session: state.id, outcome: destination == nil ? "no_field" : "field_captured")
+      log(.recordingStarted, session: state.id)
       sync()
       onHUD(true)
     } catch {
       try? Files.fm.removeItem(at: path)
-      destination = nil
       message = error.localizedDescription
       log(.recordingFailed, outcome: "audio_engine", errorCode: (error as NSError).code)
       toast("Microphone unavailable", "mic.slash")
@@ -397,7 +396,6 @@ enum Page: String, CaseIterable {
   }
   private func captureContext() {
     stopLearning()
-    keys.typedDuringCapture = false
     notice = ""
     previewText = ""
     receipt = ""
@@ -408,10 +406,19 @@ enum Page: String, CaseIterable {
     let app = NSWorkspace.shared.frontmostApplication
     capturedApp = app?.localizedName ?? ""
     capturedBundle = app?.bundleIdentifier ?? ""
-    destination = destinationProvider()
     activePrefs = library.preferences
     activeTerms = library.terms
     activeExamples = Array(library.entries.filter(\.approved).prefix(3))
+  }
+  // Focus can briefly be unavailable while an app switches pages or renders an
+  // editor. Resolve it at delivery time and let those transitions settle.
+  private func currentDestination() async throws -> Destination? {
+    for attempt in 0..<4 {
+      try Task.checkCancellation()
+      if let target = destinationProvider() { return target }
+      if attempt < 3 { try await Task.sleep(nanoseconds: 100_000_000) }
+    }
+    return nil
   }
   // Uses the production finishing, history, formatting and delivery pipeline for a recorded fixture.
   func runFixture(_ url: URL, duration: Double) throws {
@@ -466,19 +473,26 @@ enum Page: String, CaseIterable {
           output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
           detail = "Cleanup unavailable · light rules used"
         }
-        guard state.complete(token), !Task.isCancelled else { return }
         guard !output.isEmpty else {
+          guard !Task.isCancelled, state.complete(token) else { return }
           file = nil
-          destination = nil
           sync()
           toast("No text to insert", "text.badge.minus")
           return
         }
         if detail != nil { log(.cleanupFallback, session: token) }
+        let cleanSeconds = uptime - recognized
+        let target = try await currentDestination()
+        guard !Task.isCancelled, state.complete(token) else { return }
+        // Capture and insert without yielding back to the main run loop, so
+        // the focused field and selection are as recent as possible.
+        let result = delivery.send(
+          output, id: token, to: target, clipboard: clipboard, now: uptime,
+          countdown: prefs.undoSeconds)
         var e = Entry(
           raw: raw, clean: output, model: detail.map { model + " · " + $0 } ?? model,
           mode: prefs.mode, profile: profile, application: app, seconds: duration,
-          asrSeconds: recognized - started, cleanSeconds: uptime - recognized, dictionary: terms,
+          asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
           instruction: prompt)
         e.id = token
         if prefs.keepAudio {
@@ -493,19 +507,13 @@ enum Page: String, CaseIterable {
         file = nil
         notice = detail ?? ""
         sync()
-        let target = keys.typedDuringCapture ? destination?.atCurrentCaret() ?? destination : destination
-        let result = delivery.send(
-          output, id: token, to: target, clipboard: clipboard, now: uptime,
-          countdown: prefs.undoSeconds)
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
-        destination = nil
         show(result, reason: delivery.lastReason, text: output)
       } catch {
         guard state.id == token else { return }
         file = nil
         _ = state.apply(.cancel)
         sync()
-        destination = nil
         message = error.localizedDescription
         log(.processingFailed, session: token, outcome: phase.rawValue, errorCode: (error as NSError).code)
         toast("Transcription stopped", "exclamationmark.circle")
@@ -521,7 +529,6 @@ enum Page: String, CaseIterable {
     recorder.stop()
     if recording, let file { try? Files.fm.removeItem(at: file) }
     self.file = nil
-    destination = nil
     sync()
     toast("Cancelled", "xmark")
   }
