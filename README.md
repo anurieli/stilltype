@@ -42,11 +42,11 @@ To try **Paste Back**, click a different text field and press **Control + Comman
 | Hold to speak | ⌥ ⌘ | Press together to record, release to insert |
 | Lock hands-free | ⌥ ⌘ Space | From idle or during a hold |
 | Finish locked recording | ⌥ ⌘ tap | Recording or paused |
-| Pause or resume | Space | Recording or paused |
+| Pause or resume | Widget controls | Hands-free recording or paused |
 | Cancel | Esc | Recording, paused, transcribing, or cleaning |
 | Paste Back | ⌃ ⌘ V | Idle |
 
-**Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture cancels a pending hold. A later conflicting key cancels an unlatched recording and passes through. Repeats are consumed for active commands.
+**Settings → Shortcuts** records replacement chords and also offers tap-to-toggle. The default hold has a 65 ms arming interval to filter ordinary Option–Command shortcuts. Another key, an extra modifier or a pointer gesture disarms a pending hold. Once recording starts, ordinary typing passes through, including Space, Return, Backspace and Tab. Escape cancels the active dictation. Pause and resume can be assigned a shortcut with a modifier; by default, use the widget buttons.
 
 For hands-free dictation, press Space while holding ⌥⌘, then release all three keys. Keep speaking and tap ⌥⌘ again or click the checkmark to finish.
 
@@ -122,11 +122,11 @@ Only optional model downloads need internet access after installation. The app v
 
 ## Insertion and undo
 
-Stilltype retains the destination application, window and focused accessibility element when recording starts, along with the text and UTF-16 selection when available. For direct selected-text insertion, it rechecks the original text and selection and verifies the result without changing the clipboard. Terminal and web-style editors can receive one native Paste event at their current caret if the original editor and window are still focused, even if their accessible text has changed or is unavailable. When possible, Stilltype verifies the new value and restores the previous clipboard while it still owns the temporary contents. It skips native Paste for concealed, unmaterializable or oversized clipboard contents.
+Stilltype retains the destination application, window and focused accessibility element when recording starts, along with the text and UTF-16 selection when available. For direct selected-text insertion, it verifies the text and caret before editing without changing the clipboard. Typing during recording, pause or processing allows dictation to insert at the updated caret in the original focused editor. Terminal and web-style editors can receive one native Paste event at their current caret if the original editor and window are still focused, even if their accessible text has changed or is unavailable. When possible, Stilltype verifies the new value and restores the previous clipboard while it still owns the temporary contents. It skips native Paste for concealed, unmaterializable or oversized clipboard contents.
 
 Only when Stilltype finds no usable input field at the start does it open a six-second preview above the Dock. The card shows the text, Copy, a dismiss button and a shrinking time bar. Clipboard fallback copies automatically when possible. A newer clipboard change during attempted delivery is preserved. A secure field also takes the clipboard path.
 
-A confirmed paste flashes **Pasted** for under a second. If Stilltype sends native Paste without an accessible receipt, it flashes **Paste sent** and leaves the transcript available on the clipboard. If focus changes before insertion, or the saved text or selection of a directly editable field changes, Stilltype uses clipboard fallback. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
+A confirmed paste flashes **Pasted** for under a second. If Stilltype sends native Paste without an accessible receipt, it flashes **Paste sent** and leaves the transcript available on the clipboard. If the original field loses focus, or its saved text or selection changes without typing during dictation, Stilltype uses clipboard fallback for direct insertion. Check the field before using **⌃⌘V** to avoid inserting the same text twice.
 
 ![Clipboard fallback with a copy button and a countdown bar](Verification/Widget/fallback.png) Automatic insertion support depends on the target app’s macOS Accessibility implementation.
 

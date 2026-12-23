@@ -213,6 +213,7 @@ final class Keys {
   var pending: DispatchWorkItem?
   var bindings = BindingKey.defaults
   var phase: () -> Phase = { .idle }
+  var typedDuringCapture = false
   var onAction: (Action) -> Void = { _ in }
   var learn: ((BindingKey) -> Void)?
   private var learnMods = 0
@@ -298,6 +299,9 @@ final class Keys {
         input, time: ProcessInfo.processInfo.systemUptime, phase: keys.phase(),
         bindings: regular)
       if let action { DispatchQueue.main.async { keys.onAction(action) } }
+      if type == .keyDown && !consume && keys.phase() != .idle {
+        keys.typedDuringCapture = true
+      }
       return consume ? nil : Unmanaged.passUnretained(event)
     }
     guard

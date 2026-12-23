@@ -26,7 +26,7 @@ public struct HoldShortcut {
       if contact == .pending || contact == .speaking || contact == .finishLocked {
         if next == start.mods { return (nil, false) }
         // Releasing one of the required modifiers submits immediately.
-        if (next & ~start.mods) == 0 && (last & start.mods) == start.mods {
+        if (next & start.mods) != start.mods && (last & start.mods) == start.mods {
           return release(false)
         }
         return interrupt()
@@ -42,7 +42,7 @@ public struct HoldShortcut {
       if consumed.contains(key) { return (nil, true) }
       if repeated { return (nil, false) }
       pressed.insert(key)
-      if lock == .init(flags, key),
+      if lock.isAllowed(for: .lock), lock == .init(flags, key),
         contact == .pending || contact == .speaking || (phase == .idle && !dirty)
       {
         consumed.insert(key)
@@ -52,7 +52,7 @@ public struct HoldShortcut {
       }
       if contact == .speaking || contact == .pending || contact == .finishLocked {
         let chord = BindingKey(flags & ~start.mods, key)
-        if chord == cancel || chord == .escape {
+        if chord == .escape || (cancel.isAllowed(for: .cancel) && chord == cancel) {
           consumed.insert(key)
           contact = .spent
           dirty = true
@@ -98,7 +98,10 @@ public struct HoldShortcut {
     return (result, swallow)
   }
   private mutating func interrupt() -> (HoldEffect?, Bool) {
-    let action: HoldEffect? = contact == .speaking ? .cancel : contact == .pending ? .disarm : nil
+    // Before capture, ordinary shortcuts disarm the chord. Once recording has
+    // started, keys and clicks pass through; releasing the hold still finishes.
+    guard contact != .speaking else { return (nil, false) }
+    let action: HoldEffect? = contact == .pending ? .disarm : nil
     if contact != .none { contact = .spent }
     return (action, false)
   }

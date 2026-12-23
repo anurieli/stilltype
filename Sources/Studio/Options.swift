@@ -117,7 +117,7 @@ struct Options: View {
                 ][action]!,
                 [
                   .toggle: "Available across apps", .lock: "During a hold or from idle",
-                  .pause: "While recording",
+                  .pause: "Use the widget, or assign a shortcut with a modifier",
                   .cancel: "During recording or processing (Esc always works)",
                   .recall: "Insert the last transcript at the current caret",
                 ][action]!
