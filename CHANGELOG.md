@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4
+
+- Use native Paste in Terminal and web-style editors whose accessibility values change or are unavailable. Keep delivery bound to the original focused application, window and editor.
+- Report when Paste has been sent but the editor cannot confirm its result. Keep the transcript available on the clipboard in that case.
+
 ## 1.6.3
 
 - Add a red cancel button to the recording, paused, and processing widget. Escape cancels an active dictation even when a custom cancel shortcut is configured.

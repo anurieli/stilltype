@@ -24,9 +24,11 @@ private func isWebField(_ field: AXUIElement) -> Bool {
   }
   return false
 }
-final class AXField: FieldAccess {
+final class AXField: NativePasteAccess {
   let pid: pid_t, app: AXUIElement, field: AXUIElement, window: AXUIElement
   let direct: Bool
+  private let terminal: Bool
+  var usesNativePaste: Bool { !direct }
   static func prepareAccessibility(for application: NSRunningApplication?) {
     guard AXIsProcessTrusted(), let application, application.processIdentifier != getpid() else {
       return
@@ -42,7 +44,11 @@ final class AXField: FieldAccess {
     for _ in 0..<8 {
       guard let node = current else { break }
       if attribute(node, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole { return nil }
-      if attribute(node, kAXSelectedTextRangeAttribute) != nil { return node }
+      let role = attribute(node, kAXRoleAttribute) as? String ?? ""
+      let editable = attribute(node, "AXEditable") as? Bool ?? false
+      if [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || editable {
+        return node
+      }
       current = element(attribute(node, kAXParentAttribute))
     }
     return nil
@@ -52,6 +58,8 @@ final class AXField: FieldAccess {
       return nil
     }
     pid = front.processIdentifier
+    guard pid != getpid() else { return nil }
+    terminal = front.bundleIdentifier == "com.apple.Terminal"
     app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.25)
     var focused = Self.editor(in: app)
@@ -65,7 +73,7 @@ final class AXField: FieldAccess {
     else { return nil }
     var writable: DarwinBoolean = false
     direct =
-      AXUIElementIsAttributeSettable(focused, kAXSelectedTextAttribute as CFString, &writable)
+      !terminal && AXUIElementIsAttributeSettable(focused, kAXSelectedTextAttribute as CFString, &writable)
       == .success && writable.boolValue && !isWebField(focused)
     let role = attribute(focused, kAXRoleAttribute) as? String ?? ""
     let editable = attribute(focused, "AXEditable") as? Bool ?? false
@@ -75,15 +83,17 @@ final class AXField: FieldAccess {
     window = win
     AXUIElementSetMessagingTimeout(field, 0.25)
   }
-  private func focused() -> Bool {
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+  func isPasteTargetCurrent() -> Bool {
+    guard AXIsProcessTrusted(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
       let current = Self.editor(in: app), CFEqual(current, field),
       let win = element(attribute(app, kAXFocusedWindowAttribute)), CFEqual(win, window)
     else { return false }
     return true
   }
   func read() -> FieldState? {
-    guard focused(), let value = attribute(field, kAXValueAttribute) as? String,
+    // Terminal's AXValue contains the entire changing screen and scrollback,
+    // not the input buffer. Its native Paste handler owns caret placement.
+    guard !terminal, isPasteTargetCurrent(), let value = attribute(field, kAXValueAttribute) as? String,
       let selection = attribute(field, kAXSelectedTextRangeAttribute),
       CFGetTypeID(selection) == AXValueGetTypeID()
     else { return nil }
@@ -95,7 +105,7 @@ final class AXField: FieldAccess {
   }
   func select(_ range: NSRange) -> Bool {
     var r = CFRange(location: range.location, length: range.length)
-    guard focused(), let value = AXValueCreate(.cfRange, &r) else { return false }
+    guard isPasteTargetCurrent(), let value = AXValueCreate(.cfRange, &r) else { return false }
     return AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
       == .success
   }
@@ -123,7 +133,7 @@ final class AXField: FieldAccess {
   }
   func insert(_ text: String, replacing before: FieldState, expected: String) -> Bool {
     guard read() == before else { return false }
-    if !direct { return ClipboardPaste.perform(text, in: self) }
+    if !direct { return ClipboardPaste.perform(text, in: self, before: before, requireUnchanged: true) == .confirmed }
     _ = replaceSelected(text)
     let deadline = ProcessInfo.processInfo.systemUptime + 0.32
     repeat {
@@ -133,10 +143,16 @@ final class AXField: FieldAccess {
     return false
   }
   func replaceSelected(_ text: String) -> Bool {
-    guard focused() else { return false }
-    if !direct { return ClipboardPaste.perform(text, in: self) }
+    guard isPasteTargetCurrent() else { return false }
+    if !direct {
+      guard let before = read(), before.valid else { return false }
+      return ClipboardPaste.perform(text, in: self, before: before, requireUnchanged: true) == .confirmed
+    }
     return AXUIElementSetAttributeValue(
       field, kAXSelectedTextAttribute as CFString, text as CFString) == .success
+  }
+  func paste(_ text: String, before: FieldState?) -> NativePasteResult {
+    ClipboardPaste.perform(text, in: self, before: before, requireUnchanged: false)
   }
 }
 struct Clipboard: ClipboardSink {

@@ -542,6 +542,10 @@ enum Page: String, CaseIterable {
       undoUntil = uptime + Double(remaining)
       receiptUntil = uptime + 0.95
       onMenu()
+    case .pasteDispatched:
+      toast("Paste sent", "doc.on.clipboard")
+      receiptUntil = uptime + 0.95
+      onMenu()
     case .clipboard, .retained:
       // Editors can reformat a successful paste or stop exposing their value.
       // Never reveal the transcript or claim failure on an inconclusive readback.

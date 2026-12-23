@@ -13,6 +13,14 @@ extension FieldAccess {
     return read()?.value == expected
   }
 }
+/// Some editors accept Paste through their normal keyboard handler even when
+/// Accessibility cannot reliably describe their editable text or selection.
+public protocol NativePasteAccess: FieldAccess {
+  var usesNativePaste: Bool { get }
+  func isPasteTargetCurrent() -> Bool
+  func paste(_ text: String, before: FieldState?) -> NativePasteResult
+}
+public enum NativePasteResult { case confirmed, dispatched, unavailable }
 public struct FieldState: Equatable {
   public let value: String, range: NSRange
   public init(_ value: String, _ range: NSRange) {
@@ -34,13 +42,19 @@ extension ClipboardSink {
   public func contains(_ text: String) -> Bool { false }
 }
 public final class Destination {
-  let target: FieldAccess, initial: FieldState
+  let target: FieldAccess, initial: FieldState?
   public init?(_ target: FieldAccess) {
-    guard let state = target.read(), state.valid else { return nil }
+    let state = target.read().flatMap { $0.valid ? $0 : nil }
+    let native = target as? NativePasteAccess
+    guard state != nil || (native?.usesNativePaste == true && native?.isPasteTargetCurrent() == true)
+    else { return nil }
     self.target = target
     initial = state
   }
-  public func isUnchanged() -> Bool { target.read() == initial }
+  public func isUnchanged() -> Bool {
+    guard let initial else { return false }
+    return target.read() == initial
+  }
 }
 public final class UndoTicket {
   private let target: FieldAccess, after: FieldState, span: NSRange, old: String, before: FieldState
@@ -72,9 +86,9 @@ public final class UndoTicket {
 }
 public enum DeliveryResult {
   case inserted(UndoTicket?)
-  case clipboard, retained, duplicate
+  case pasteDispatched, clipboard, retained, duplicate
 }
-public enum DeliveryReason: String { case confirmed, missingField, targetChanged, editUnconfirmed, duplicate }
+public enum DeliveryReason: String { case confirmed, pasteDispatched, missingField, targetChanged, editUnconfirmed, duplicate }
 public final class Delivery {
   public private(set) var lastReason: DeliveryReason = .missingField
   private var lastID: UUID?
@@ -93,19 +107,46 @@ public final class Delivery {
       return clipboard.put(text) ? .clipboard : .retained
     }
     guard let d = destination else { lastReason = .missingField; return fallback() }
-    guard d.isUnchanged() else { lastReason = .targetChanged; return fallback() }
-    let expectedValue = (d.initial.value as NSString).replacingCharacters(
-      in: d.initial.range, with: text)
+    let before: FieldState
+    if let native = d.target as? NativePasteAccess, native.usesNativePaste {
+      guard native.isPasteTargetCurrent() else { lastReason = .targetChanged; return fallback() }
+      // The original editor and window are still focused. Its accessible text
+      // may have changed independently (terminal output, web editor rendering).
+      let current = d.target.read().flatMap { $0.valid ? $0 : nil }
+      switch native.paste(text, before: current) {
+      case .unavailable:
+        lastReason = .targetChanged
+        return fallback()
+      case .dispatched:
+        lastReason = .pasteDispatched
+        return .pasteDispatched
+      case .confirmed:
+        lastReason = .confirmed
+        guard let current else { return .inserted(nil) }
+        before = current
+      }
+    } else {
+      guard let initial = d.initial, d.isUnchanged() else {
+        lastReason = .targetChanged
+        return fallback()
+      }
+      before = initial
+      let expectedValue = (before.value as NSString).replacingCharacters(in: before.range, with: text)
+      // A target can apply a write even when it reports an AX timeout. Never send a second edit.
+      guard d.target.insert(text, replacing: before, expected: expectedValue) else {
+        lastReason = .editUnconfirmed
+        return fallback()
+      }
+    }
+    let expectedValue = (before.value as NSString).replacingCharacters(in: before.range, with: text)
     let expected = FieldState(
       expectedValue,
-      NSRange(location: d.initial.range.location + (text as NSString).length, length: 0))
-    // A target can apply a write even when it reports an AX timeout. Never send a second edit.
-    guard d.target.insert(text, replacing: d.initial, expected: expectedValue) else { lastReason = .editUnconfirmed; return fallback() }
+      NSRange(location: before.range.location + (text as NSString).length, length: 0))
     lastReason = .confirmed
     let ticket =
       countdown > 0 && d.target.read() == expected
       ? UndoTicket(
-        d.target, before: d.initial, after: expected, inserted: text,
+        d.target, before: before, after: expected, inserted: text,
         expires: now + Double(countdown)) : nil
     return .inserted(ticket)
   }
