@@ -174,7 +174,7 @@ import SwiftUI
     } else if studio.phase == .idle && studio.receipt == "Pasted" {
       size = NSSize(width: 96, height: 40)
     } else if studio.phase == .recording || studio.phase == .paused {
-      size = NSSize(width: studio.recordingLocked ? 185 : 148, height: 42)
+      size = NSSize(width: studio.recordingLocked ? 218 : 181, height: 42)
     } else {
       size = NSSize(width: studio.phase == .idle ? 240 : 178, height: 42)
     }

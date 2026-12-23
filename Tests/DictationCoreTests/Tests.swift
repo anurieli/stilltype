@@ -52,6 +52,20 @@ struct HotkeyTests {
     #expect(run([.down(53, 0, false)], phase: .cleaning)[0].0 == .cancel)
     #expect(run([.down(53, 0, false)])[0].1 == false)
   }
+  @Test func escapeAlwaysCancelsAnActiveTake() {
+    for phase in [Phase.recording, .paused, .transcribing, .cleaning] {
+      var custom = BindingKey.defaults
+      custom[.cancel] = .init(8, 51)
+      let events: [KeyEvent] = [.down(53, 0, false), .down(53, 0, true), .up(53)]
+      for bindings in [BindingKey.defaults, custom] {
+        let result = run(events, phase: phase, bindings: bindings)
+        #expect(result.compactMap(\.0) == [.cancel])
+        #expect(result.allSatisfy { $0.1 })
+      }
+      #expect(run([.down(51, 8, false)], phase: phase, bindings: custom)[0].0 == .cancel)
+    }
+    #expect(run([.down(53, 0, false), .up(53)]).allSatisfy { $0.0 == nil && !$0.1 })
+  }
 }
 struct SessionTests {
   @Test func recordPauseResumeFinishExactlyOnce() {

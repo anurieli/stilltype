@@ -278,6 +278,10 @@ enum Page: String, CaseIterable {
     keys.learn = { [weak self] binding in
       guard let self else { return }
       self.learning = nil
+      if binding == .escape && action != .cancel {
+        self.message = "Escape is reserved for cancelling dictation."
+        return
+      }
       if self.library.preferences.bindings.contains(where: {
         $0.key != action && $0.value == binding
       }) {

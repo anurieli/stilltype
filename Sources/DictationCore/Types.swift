@@ -54,8 +54,9 @@ public struct BindingKey: Codable, Equatable {
     self.mods = mods
     self.key = key
   }
+  public static let escape = BindingKey(0, 53)
   public static let defaults: [Action: BindingKey] = [
-    .toggle: .init(10), .lock: .init(10, 49), .pause: .init(0, 49), .cancel: .init(0, 53),
+    .toggle: .init(10), .lock: .init(10, 49), .pause: .init(0, 49), .cancel: .escape,
     .recall: .init(9, 9),
   ]
 }
@@ -110,11 +111,12 @@ public struct ShortcutRouter {
       if started != nil { tainted = true }
       held.insert(key)
       if swallowed.contains(key) { return (nil, true) }
-      guard !repeated,
-        let action = Action.allCases.first(where: {
-          available($0) && bindings[$0] == .init(mods, key)
-        })
-      else { return (nil, false) }
+      guard !repeated else { return (nil, false) }
+      let chord = BindingKey(mods, key)
+      let action = available(.cancel) && chord == .escape
+        ? Action.cancel
+        : Action.allCases.first { available($0) && bindings[$0] == chord }
+      guard let action else { return (nil, false) }
       swallowed.insert(key)
       return (action, true)
     case .up(let key):
