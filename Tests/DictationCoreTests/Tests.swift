@@ -33,16 +33,24 @@ struct HotkeyTests {
   @Test func longHoldIsIgnored() {
     #expect(run([.flags(2), .flags(10), .flags(0)], step: 0.4).last?.0 == nil)
   }
-  @Test func spaceOnlyDuringCapture() {
-    let events: [KeyEvent] = [.down(49, 0, false), .down(49, 0, true), .up(49)]
-    #expect(run(events).allSatisfy { $0.0 == nil && !$0.1 })
-    for phase in [Phase.paused, .recording] {
-      let v = run(events, phase: phase)
-      #expect(v.compactMap(\.0) == [.pause])
-      let consumed = v.allSatisfy { $0.1 }
-      #expect(consumed)
+  @Test func ordinaryTypingAlwaysPassesThrough() {
+    var legacy = BindingKey.defaults
+    legacy[.pause] = .init(0, 49)
+    legacy[.cancel] = .init(0, 36)
+    for phase in [Phase.idle, .paused, .recording, .transcribing, .cleaning] {
+      for key in [49, 36, 0, 51, 48] {
+        let events: [KeyEvent] = [.down(key, 0, false), .down(key, 0, true), .up(key)]
+        for bindings in [BindingKey.defaults, legacy] {
+          #expect(run(events, phase: phase, bindings: bindings).allSatisfy { $0.0 == nil && !$0.1 })
+        }
+      }
     }
-    #expect(run([.down(49, 8, false)], phase: .recording)[0].0 == nil)
+    #expect(BindingKey.resolved(legacy)[.pause] == nil)
+    #expect(BindingKey.resolved(legacy)[.cancel] == .escape)
+    legacy[.pause] = .init(3, 49)
+    let resolved = BindingKey.resolved(legacy)
+    #expect(resolved[.pause] == .init(3, 49))
+    #expect(run([.down(49, 3, false)], phase: .paused, bindings: resolved)[0].0 == .pause)
   }
   @Test func customizedKeysAndRecall() {
     var bindings = BindingKey.defaults
@@ -167,6 +175,23 @@ private final class Board: ClipboardSink {
   }
 }
 struct DeliveryTests {
+  @Test func typingRefreshesOnlyTheOriginalFieldAndPreservesTypedText() throws {
+    let field = FakeField(), board = Board()
+    let captured = try #require(Destination(field))
+    field.state = FieldState("Typed text \n", NSRange(location: 12, length: 0))
+    let typed = field.state
+    let refreshed = try #require(captured.atCurrentCaret())
+    guard case .inserted(let undo) = Delivery().send("Dictation", id: UUID(), to: refreshed,
+      clipboard: board, now: 0, countdown: 5) else {
+      Issue.record("Dictation should insert at the caret after typing")
+      return
+    }
+    #expect(field.state.value == "Typed text \nDictation")
+    #expect(undo?.undo(at: 1) == true)
+    #expect(field.state == typed)
+    field.focused = false
+    #expect(captured.atCurrentCaret() == nil)
+  }
   @Test func nativePasteAcceptsChangingOrUnavailableAccessibilityText() throws {
     final class NativeEditor: NativePasteAccess {
       var usesNativePaste = true

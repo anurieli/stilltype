@@ -53,7 +53,7 @@ struct HoldTests {
       #expect(end.0 == .finish)
     }
   }
-  @Test func unrelatedChordNeverSubmits() {
+  @Test func unrelatedChordDisarmsPendingButDoesNotCancelRunningCapture() {
     for late in [true, false] {
       var d = Driver()
       _ = d.event(.flags(2))
@@ -63,14 +63,27 @@ struct HoldTests {
         d.phase = .recording
       }
       let out = d.event(.down(8, 10, false))
-      #expect(out.0 == (late ? .cancel : .disarm))
+      #expect(out.0 == (late ? nil : .disarm))
       #expect(!out.1)
       _ = d.event(.up(8))
       let release = d.event(.flags(0))
-      #expect(release.0 == nil)
+      #expect(release.0 == (late ? .finish : nil))
       let obsolete = d.r.fire()
       #expect(obsolete == nil)
     }
+  }
+  @Test func extraModifierAndPointerDoNotInterruptRunningCapture() {
+    var d = Driver()
+    _ = d.event(.flags(10))
+    _ = d.r.fire()
+    d.phase = .recording
+    let pointer = d.event(.pointer)
+    #expect(pointer.0 == nil && !pointer.1)
+    let modifier = d.event(.flags(14))
+    #expect(modifier.0 == nil && !modifier.1)
+    let typed = d.event(.down(36, 14, false))
+    #expect(typed.0 == nil && !typed.1)
+    #expect(d.event(.flags(6)).0 == .finish)
   }
   @Test func releasedBeforeArmingDoesNotStartLater() {
     var d = Driver()

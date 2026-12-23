@@ -56,9 +56,15 @@ public struct BindingKey: Codable, Equatable {
   }
   public static let escape = BindingKey(0, 53)
   public static let defaults: [Action: BindingKey] = [
-    .toggle: .init(10), .lock: .init(10, 49), .pause: .init(0, 49), .cancel: .escape,
+    .toggle: .init(10), .lock: .init(10, 49), .cancel: .escape,
     .recall: .init(9, 9),
   ]
+  public func isAllowed(for action: Action) -> Bool {
+    mods != 0 || (action == .cancel && self == .escape)
+  }
+  public static func resolved(_ stored: [Action: BindingKey]) -> [Action: BindingKey] {
+    defaults.merging(stored.filter { $0.value.isAllowed(for: $0.key) }) { _, saved in saved }
+  }
 }
 public enum KeyEvent {
   case flags(Int)
@@ -115,7 +121,7 @@ public struct ShortcutRouter {
       let chord = BindingKey(mods, key)
       let action = available(.cancel) && chord == .escape
         ? Action.cancel
-        : Action.allCases.first { available($0) && bindings[$0] == chord }
+        : Action.allCases.first { available($0) && chord.isAllowed(for: $0) && bindings[$0] == chord }
       guard let action else { return (nil, false) }
       swallowed.insert(key)
       return (action, true)

@@ -55,6 +55,9 @@ public final class Destination {
     guard let initial else { return false }
     return target.read() == initial
   }
+  /// Refresh the text and caret only on the retained original field after the
+  /// user types during dictation. A different focused editor is never captured.
+  public func atCurrentCaret() -> Destination? { Destination(target) }
 }
 public final class UndoTicket {
   private let target: FieldAccess, after: FieldState, span: NSRange, old: String, before: FieldState

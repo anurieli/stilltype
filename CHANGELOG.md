@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.5
+
+- Let Space, Return and other ordinary typing keys pass through while recording, paused or processing. Escape remains the sole unmodified control key; Pause and Resume use the widget by default. Remove older unmodified shortcuts on upgrade.
+- Insert at the updated caret in the original focused editor after typing during dictation. Undo preserves the manually typed text.
+
 ## 1.6.4
 
 - Use native Paste in Terminal and web-style editors whose accessibility values change or are unavailable. Keep delivery bound to the original focused application, window and editor.

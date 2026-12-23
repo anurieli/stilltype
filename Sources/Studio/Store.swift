@@ -129,8 +129,10 @@ enum Page: String, CaseIterable {
           contentsOf: resources.appendingPathComponent("DefaultModel.txt"), encoding: .utf8))
         .trimmingCharacters(in: .whitespacesAndNewlines)
     } catch { message = error.localizedDescription }
-    library.preferences.bindings = BindingKey.defaults.merging(library.preferences.bindings) {
-      _, stored in stored
+    let resolvedBindings = BindingKey.resolved(library.preferences.bindings)
+    if library.preferences.bindings != resolvedBindings {
+      library.preferences.bindings = resolvedBindings
+      if !lockedLibrary { save() }
     }
     keys.usesHold = library.preferences.holdToTalk ?? true
     keys.locked = { [weak self] in self?.recordingLocked ?? false }
@@ -288,8 +290,8 @@ enum Page: String, CaseIterable {
         self.message = "That shortcut is assigned to another action."
         return
       }
-      if binding.mods == 0 && (action == .toggle || action == .recall || action == .lock) {
-        self.message = "Include a modifier in an always-active shortcut."
+      if !binding.isAllowed(for: action) {
+        self.message = "Include a modifier so ordinary typing stays available during dictation."
         return
       }
       self.library.preferences.bindings[action] = binding
@@ -395,6 +397,7 @@ enum Page: String, CaseIterable {
   }
   private func captureContext() {
     stopLearning()
+    keys.typedDuringCapture = false
     notice = ""
     previewText = ""
     receipt = ""
@@ -490,8 +493,9 @@ enum Page: String, CaseIterable {
         file = nil
         notice = detail ?? ""
         sync()
+        let target = keys.typedDuringCapture ? destination?.atCurrentCaret() ?? destination : destination
         let result = delivery.send(
-          output, id: token, to: destination, clipboard: clipboard, now: uptime,
+          output, id: token, to: target, clipboard: clipboard, now: uptime,
           countdown: prefs.undoSeconds)
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
         destination = nil

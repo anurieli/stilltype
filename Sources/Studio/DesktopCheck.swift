@@ -76,9 +76,11 @@ import DictationCore
       try await post(55, .flagsChanged, .maskAlternate)
       try await post(58, .flagsChanged, [])
     }
-    func space() async throws {
-      try await post(49, .keyDown, [])
-      try await post(49, .keyUp, [])
+    func typeOrdinaryKeys() async throws {
+      for key: CGKeyCode in [49, 36, 0] {
+        try await post(key, .keyDown, [])
+        try await post(key, .keyUp, [])
+      }
     }
     let value = {
       (try? String(contentsOf: base.appendingPathComponent("editor.txt"), encoding: .utf8)) ?? ""
@@ -128,8 +130,12 @@ import DictationCore
       try await wait({
         Files.fm.fileExists(atPath: base.appendingPathComponent("second.ready").path)
       })
+      try await post(59, .flagsChanged, .maskControl)
+      try await post(55, .flagsChanged, [.maskControl, .maskCommand])
       try await post(9, .keyDown, [.maskControl, .maskCommand])
       try await post(9, .keyUp, [.maskControl, .maskCommand])
+      try await post(55, .flagsChanged, .maskControl)
+      try await post(59, .flagsChanged, [])
       try await wait({
         let second = try? String(
           contentsOf: base.appendingPathComponent("second.txt"), encoding: .utf8)
@@ -140,10 +146,19 @@ import DictationCore
       try await post(49, .keyUp, [.maskAlternate, .maskCommand])
       try await release()
       try await wait({ s.phase == .recording && s.recordingLocked })
-      try await space()
-      try await wait({ s.phase == .paused })
-      try await space()
-      try await wait({ s.phase == .recording })
+      stage = "typing during recording and pause"
+      try await typeOrdinaryKeys()
+      guard s.phase == .recording else { throw Issue("Typing interrupted recording.") }
+      s.act(.pause)
+      guard s.phase == .paused else { throw Issue("Pause failed.") }
+      try await typeOrdinaryKeys()
+      guard s.phase == .paused else { throw Issue("Typing interrupted pause.") }
+      try await wait({
+        let second = try? String(contentsOf: base.appendingPathComponent("second.txt"), encoding: .utf8)
+        return second == "Start " + e.clean + " \na \na end"
+      })
+      s.act(.pause)
+      guard s.phase == .recording else { throw Issue("Resume failed.") }
       try await post(53, .keyDown, [])
       try await post(53, .keyUp, [])
       try await wait({ s.phase == .idle })
@@ -183,7 +198,7 @@ import DictationCore
           "source": "Muted test audio through production recording tap",
           "external_native_editor": true,
           "field_kind": args.count == 5 ? "WebKit textarea" : "AppKit NSTextView",
-          "pause_resume": true, "undo": true, "recall": true,
+          "pause_resume": true, "ordinary_typing_during_recording_and_pause": true, "undo": true, "recall": true,
           "paste_back_into_second_selection": true,
           "clipboard_preserved": true, "cancel": s.library.entries.count == 2, "hold_release": true,
           "chord_plus_space_lock": true, "locked_finish": true, "window_closed": true,
