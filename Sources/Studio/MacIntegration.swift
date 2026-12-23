@@ -201,9 +201,13 @@ final class Keys {
   var learn: ((BindingKey) -> Void)?
   private var learnMods = 0
   private var ignoreUp: Int?
-  var active: Bool { port != nil }
+  var active: Bool {
+    guard let port, CFMachPortIsValid(port) else { return false }
+    return CGEvent.tapIsEnabled(tap: port)
+  }
   func start() -> Bool {
-    guard port == nil else { return true }
+    if active { return true }
+    stop()
     let kinds: [CGEventType] = [
       .flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
       .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
@@ -290,7 +294,26 @@ final class Keys {
     source = CFMachPortCreateRunLoopSource(nil, tap, 0)
     CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     CGEvent.tapEnable(tap: tap, enable: true)
-    return true
+    return active
+  }
+  func stop() {
+    guard let port else { return }
+    if CFMachPortIsValid(port) {
+      CGEvent.tapEnable(tap: port, enable: false)
+    }
+    if let source {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+      CFRunLoopSourceInvalidate(source)
+    }
+    CFMachPortInvalidate(port)
+    self.port = nil
+    source = nil
+    ignoreUp = nil
+    pending?.cancel()
+    pending = nil
+    router = ShortcutRouter()
+    hold = HoldShortcut()
+    if usesHold && phase() == .recording && !locked() { onHold(.cancel) }
   }
   func endLearn() {
     learn = nil

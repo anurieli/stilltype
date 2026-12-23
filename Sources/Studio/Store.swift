@@ -240,7 +240,13 @@ enum Page: String, CaseIterable {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
     }
     access = granted
-    keysReady = access && keys.start()
+    if access {
+      keysReady = keys.start()
+    } else {
+      keys.stop()
+      keysReady = false
+    }
+    if !keysReady { stopLearning() }
     if previous != [mic, access, keysReady] { log(.permissionsChanged) }
   }
   func permissions(_ kind: String) {
@@ -622,6 +628,7 @@ enum Page: String, CaseIterable {
   }
   func shutdown() async {
     timer?.invalidate()
+    keys.stop()
     cancel()
     await cleanup.stop()
   }
