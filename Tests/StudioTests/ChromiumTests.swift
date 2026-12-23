@@ -71,9 +71,10 @@ extension DesktopTests {
       ]
       model.act(.recall)
       try await waitFor("Chrome input event after Paste Back. " + model.receipt) {
-        guard active(), let f = field, f.read()?.value == "Start Ayla ✓ end" else { return false }
+        guard active(), let f = field, let window = f.window,
+          f.read()?.value == "Start Ayla ✓ end" else { return false }
         var title: CFTypeRef?
-        return AXUIElementCopyAttributeValue(f.window, kAXTitleAttribute as CFString, &title)
+        return AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
           == .success && (title as? String ?? "").contains("Received Start Ayla ✓ end")
       }
       guard active() else { throw NSError(domain: "Stilltype.Chrome.FocusChanged", code: 2) }

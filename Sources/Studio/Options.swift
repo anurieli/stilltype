@@ -19,7 +19,7 @@ struct Options: View {
           case "General":
             heading("Permissions")
             permission("Microphone", s.mic, "Capture audio from the selected system input.")
-            permission("Accessibility", s.access, "Insert text and undo in the original field.")
+            permission("Accessibility", s.access, "Insert text at the active cursor and undo in that field.")
             permission("Keyboard", s.keysReady, "Use your shortcuts while another app is active.")
             Divider()
             Toggle("Show menu bar icon", isOn: Binding(get: { s.showsMenuIcon }, set: {

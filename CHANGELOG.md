@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.6
+
+- Insert at the focused field and cursor when transcription and cleanup finish, including after moving the cursor, changing pages or switching apps during dictation.
+- Retry briefly when a focused editor is temporarily unavailable, and use native Paste for editable controls that cannot report a usable accessibility selection.
+- Keep Undo bound to the field that actually received the transcript.
+
 ## 1.6.5
 
 - Let Space, Return and other ordinary typing keys pass through while recording, paused or processing. Escape remains the sole unmodified control key; Pause and Resume use the widget by default. Remove older unmodified shortcuts on upgrade.

@@ -162,6 +162,29 @@ import DictationCore
       try await post(53, .keyDown, [])
       try await post(53, .keyUp, [])
       try await wait({ s.phase == .idle })
+      stage = "switch editor during processing"
+      let otherValue = try String(contentsOf: base.appendingPathComponent("second.txt"), encoding: .utf8)
+      try await hold()
+      try await wait({ s.phase == .recording && !s.recordingLocked })
+      try await Task.sleep(nanoseconds: UInt64((duration + 0.25) * 1e9))
+      // Force a transient lookup miss until the test editor has processed the
+      // focus change, then use the real Accessibility path for delivery.
+      let provider = s.destinationProvider
+      s.destinationProvider = {
+        guard Files.fm.fileExists(atPath: base.appendingPathComponent("first.ready").path) else { return nil }
+        return provider()
+      }
+      try await release()
+      try Data().write(to: base.appendingPathComponent("focus-first"))
+      try await wait({ s.phase == .idle && s.library.entries.count == 2 })
+      guard let switched = s.library.entries.first else { throw Issue("Missing dictation") }
+      try await wait({
+        let second = try? String(contentsOf: base.appendingPathComponent("second.txt"), encoding: .utf8)
+        return value() == switched.clean + " " && second == otherValue
+      })
+      s.destinationProvider = provider
+      s.undo()
+      try await wait({ value() == "Draft " })
       // Remove the test editor's text target while keeping the same app active.
       stage = "preview"
       try Data().write(to: base.appendingPathComponent("blur"))
@@ -200,7 +223,8 @@ import DictationCore
           "field_kind": args.count == 5 ? "WebKit textarea" : "AppKit NSTextView",
           "pause_resume": true, "ordinary_typing_during_recording_and_pause": true, "undo": true, "recall": true,
           "paste_back_into_second_selection": true,
-          "clipboard_preserved": true, "cancel": s.library.entries.count == 2, "hold_release": true,
+          "clipboard_preserved": true, "cancel": s.library.entries.count == 3, "hold_release": true,
+          "switched_focus_during_processing": true,
           "chord_plus_space_lock": true, "locked_finish": true, "window_closed": true,
           "dormant_widget": true, "nonactivating_widget": true, "fallback_preview": true,
           "preview_copy": true, "preview_dismiss": true, "preview_auto_expiry": true,

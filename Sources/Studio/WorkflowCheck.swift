@@ -76,11 +76,32 @@ enum WorkflowCheck {
       let db = try JSONDecoder().decode(
         Library.self, from: Data(contentsOf: root.appendingPathComponent("Library.json")))
       guard db.entries.count == 1, db.entries[0].raw == e.raw else { throw Issue("History failed") }
+      let newField = PracticeField()
+      newField.text.string = "Next replace-me field"
+      _ = newField.select(NSRange(location: 5, length: 10))
+      // Start with no editor and expose a different field only after processing
+      // has begun. The first delivery lookup also simulates a transient AX miss.
+      try s.runFixture(url, duration: duration)
+      guard s.phase == .transcribing else { throw Issue("Fixture did not begin processing") }
+      var lookups = 0
+      s.destinationProvider = {
+        lookups += 1
+        return lookups == 1 ? nil : Destination(newField)
+      }
+      while s.phase != .idle { try await Task.sleep(nanoseconds: 10_000_000) }
+      guard let latest = s.library.entries.first, s.library.entries.count == 2, lookups >= 2,
+        newField.text.string == "Next " + latest.clean + " field",
+        field.text.string == "Draft " + e.clean
+      else { throw Issue("Delivery did not follow the final focused selection") }
+      s.undo()
+      guard newField.text.string == "Next replace-me field" else {
+        throw Issue("Undo did not target the actual destination")
+      }
       let testStart = s.uptime
       try s.runFixture(url, duration: duration)
       s.cancel()
       try await Task.sleep(nanoseconds: 1_000_000_000)
-      guard s.phase == .idle, s.library.entries.count == 1 else {
+      guard s.phase == .idle, s.library.entries.count == 2 else {
         throw Issue("Cancelled session committed")
       }
       try Verification.write(
@@ -92,6 +113,7 @@ enum WorkflowCheck {
           "asr_seconds": e.asrSeconds, "cleanup_seconds": e.cleanSeconds,
           "clipboard_unchanged": true, "undo": true, "pasted_receipt_returned_to_idle": true, "recall": true, "clipboard_fallback": true,
           "persistent_history": true, "cancelled_without_commit": true,
+          "late_focus_selection": true, "transient_focus_retry": true, "undo_in_final_field": true,
           "cancellation_observation_seconds": s.uptime - testStart,
           "accessibility_trusted": AXIsProcessTrusted(),
           "microphone_authorized": AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,

@@ -4,7 +4,7 @@ import WebKit
 final class Editor:NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessageHandler {
     let window = NSWindow(contentRect:NSRect(x:100,y:100,width:440,height:180),styleMask:[.titled,.closable],backing:.buffered,defer:false)
     let text = NSTextView(), second = NSTextView()
-    var switched = false
+    var switched = false, refocused = false
     let directory = URL(fileURLWithPath:CommandLine.arguments[1])
     let isWeb = CommandLine.arguments.contains("--web")
     var web:WKWebView?, previous:String?, blurred = false
@@ -73,6 +73,18 @@ final class Editor:NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptM
             } else {
                 window.makeFirstResponder(second); second.setSelectedRange(NSRange(location:6,length:10))
                 saveSecond(second.string); _ = ready()
+            }
+        }
+        if !refocused && FileManager.default.fileExists(atPath:directory.appendingPathComponent("focus-first").path) {
+            refocused = true
+            let ready = { try? Data().write(to:self.directory.appendingPathComponent("first.ready")) }
+            if isWeb {
+                web?.evaluateJavaScript("field.focus();field.setSelectionRange(0,5);field.value") { value,_ in
+                    if let value = value as? String { self.persist(value); _ = ready() }
+                }
+            } else {
+                window.makeFirstResponder(text); text.setSelectedRange(NSRange(location:0,length:5))
+                persist(text.string); _ = ready()
             }
         }
         if !blurred && FileManager.default.fileExists(atPath:directory.appendingPathComponent("blur").path) {
