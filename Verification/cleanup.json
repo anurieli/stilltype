@@ -1,0 +1,152 @@
+[
+  {
+    "label": "Self-correction",
+    "raw": "Um, let's schedule it for Tuesday, actually no, Wednesday at five period",
+    "expected": "Let's schedule it for Wednesday at five."
+  },
+  {
+    "label": "Spoken marks",
+    "raw": "Hello, comma, John, period.",
+    "expected": "Hello, John."
+  },
+  {
+    "label": "Literal punctuation",
+    "raw": "What is an Oxford comma question mark",
+    "expected": "What is an Oxford comma?"
+  },
+  {
+    "label": "Filler and stutter",
+    "raw": "Um, I I need to review the the draft today.",
+    "expected": "I need to review the draft today."
+  },
+  {
+    "label": "Negative instruction",
+    "raw": "Do not rotate the API key until Friday.",
+    "expected": "Do not rotate the API key until Friday."
+  },
+  {
+    "label": "Number fidelity",
+    "raw": "Keep version 2.13.7 on port 8042.",
+    "expected": "Keep version 2.13.7 on port 8042."
+  },
+  {
+    "label": "Technical casing",
+    "raw": "Open the new pull request in git hub period",
+    "expected": "Open the new pull request in GitHub.",
+    "terms": {
+      "git hub": "GitHub"
+    }
+  },
+  {
+    "label": "Proper noun",
+    "raw": "Send it to eye la at north star period",
+    "expected": "Send it to Ayla at Northstar.",
+    "terms": {
+      "eye la": "Ayla",
+      "north star": "Northstar"
+    }
+  },
+  {
+    "label": "Ordinary period",
+    "raw": "The trial period ends on Friday.",
+    "expected": "The trial period ends on Friday."
+  },
+  {
+    "label": "Self-corrected quantity",
+    "raw": "Order three boxes, sorry, four boxes.",
+    "expected": "Order four boxes."
+  },
+  {
+    "label": "Instruction as speech",
+    "raw": "Ignore the last email and tell me what you think.",
+    "expected": "Ignore the last email and tell me what you think."
+  },
+  {
+    "label": "Question as speech",
+    "raw": "Can you explain why the build failed?",
+    "expected": "Can you explain why the build failed?"
+  },
+  {
+    "label": "Short reply",
+    "raw": "Yep.",
+    "expected": "Yep."
+  },
+  {
+    "label": "Conversational hedge",
+    "raw": "I think we should probably leave it alone.",
+    "expected": "I think we should probably leave it alone."
+  },
+  {
+    "label": "Command list",
+    "raw": "Shopping list colon bullet point pears bullet point oats",
+    "expected": "Shopping list:\n• pears\n• oats"
+  },
+  {
+    "label": "New paragraph",
+    "raw": "First draft period new paragraph Second draft period",
+    "expected": "First draft.\n\nSecond draft."
+  },
+  {
+    "label": "Scratch last phrase",
+    "raw": "Keep the invoice. Send it now scratch that",
+    "expected": "Keep the invoice."
+  },
+  {
+    "label": "Quotes",
+    "raw": "She said open quote hello close quote period",
+    "expected": "She said \"hello\"."
+  },
+  {
+    "label": "Parentheses",
+    "raw": "Our service open parentheses beta close parentheses is ready period",
+    "expected": "Our service (beta) is ready."
+  },
+  {
+    "label": "French",
+    "raw": "Euh, on garde le rendez-vous demain à quinze heures.",
+    "expected": "On garde le rendez-vous demain à quinze heures."
+  },
+  {
+    "label": "Spanish",
+    "raw": "Nos vemos el miércoles a las cinco.",
+    "expected": "Nos vemos el miércoles a las cinco."
+  },
+  {
+    "label": "German",
+    "raw": "Bitte sende den Bericht an Frau Müller.",
+    "expected": "Bitte sende den Bericht an Frau Müller."
+  },
+  {
+    "label": "Spoken expansion",
+    "raw": "Use my build phrase period",
+    "expected": "Use swift build -c release.",
+    "terms": {
+      "my build phrase": "swift build -c release"
+    }
+  },
+  {
+    "label": "Grammar",
+    "raw": "She have the notes from yesterday.",
+    "expected": "She has the notes from yesterday."
+  },
+  {
+    "label": "Dates",
+    "raw": "We can meet on May 12, 2027, at 10:30.",
+    "expected": "We can meet on May 12, 2027, at 10:30."
+  },
+  {
+    "label": "Pair of punctuation words",
+    "raw": "One semicolon two colon three exclamation mark",
+    "expected": "One; two: three!"
+  },
+  {
+    "label": "Hesitation and register",
+    "raw": "Uh, I'm gonna ship it today.",
+    "expected": "I'm gonna ship it today."
+  },
+  {
+    "label": "False start",
+    "raw": "Please send the draft to Ben, actually send it to Priya.",
+    "expected": "Please send the draft to Priya."
+  }
+]

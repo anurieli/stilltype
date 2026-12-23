@@ -1,0 +1,67 @@
+[
+  {
+    "file": "Audio/dictation-1.wav",
+    "expected": "Hello comma John period",
+    "group": "macOS Samantha (synthetic)"
+  },
+  {
+    "file": "Audio/dictation-2.wav",
+    "expected": "Um let's schedule it for Tuesday actually no Wednesday at five period",
+    "group": "macOS Samantha (synthetic)"
+  },
+  {
+    "file": "Audio/dictation-3.wav",
+    "expected": "What is an Oxford comma question mark",
+    "group": "macOS Samantha (synthetic)"
+  },
+  {
+    "file": "Audio/dictation-4.wav",
+    "expected": "Please keep the invoice on file",
+    "group": "macOS Samantha (synthetic)"
+  },
+  {
+    "file": "Audio/dictation-5.wav",
+    "expected": "Send the report to Priya on Friday",
+    "group": "macOS Samantha (synthetic)"
+  },
+  {
+    "file": "Audio/1089-134686-0000.wav",
+    "expected": "HE HOPED THERE WOULD BE STEW FOR DINNER TURNIPS AND CARROTS AND BRUISED POTATOES AND FAT MUTTON PIECES TO BE LADLED OUT IN THICK PEPPERED FLOUR FATTENED SAUCE",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/1320-122612-0000.wav",
+    "expected": "SINCE THE PERIOD OF OUR TALE THE ACTIVE SPIRIT OF THE COUNTRY HAS SURROUNDED IT WITH A BELT OF RICH AND THRIVING SETTLEMENTS THOUGH NONE BUT THE HUNTER OR THE SAVAGE IS EVER KNOWN EVEN NOW TO PENETRATE ITS WILD RECESSES",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/237-126133-0000.wav",
+    "expected": "HERE SHE WOULD STAY COMFORTED AND SOOTHED AMONG THE LOVELY PLANTS AND RICH EXOTICS REJOICING THE HEART OF OLD TURNER THE GARDENER WHO SINCE POLLY'S FIRST RAPTUROUS ENTRANCE HAD TAKEN HER INTO HIS GOOD GRACES FOR ALL TIME",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/3575-170457-0000.wav",
+    "expected": "AND OFTEN HAS MY MOTHER SAID WHILE ON HER LAP I LAID MY HEAD SHE FEARED FOR TIME I WAS NOT MADE BUT FOR ETERNITY",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/4970-29093-0000.wav",
+    "expected": "YOU'LL NEVER DIG IT OUT OF THE ASTOR LIBRARY",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/5683-32865-0000.wav",
+    "expected": "YOU KNOW CAPTAIN LAKE",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/7021-79730-0000.wav",
+    "expected": "THE THREE MODES OF MANAGEMENT",
+    "group": "LibriSpeech test-clean (human)"
+  },
+  {
+    "file": "Audio/8230-279154-0000.wav",
+    "expected": "THE ANALYSIS OF KNOWLEDGE WILL OCCUPY US UNTIL THE END OF THE THIRTEENTH LECTURE AND IS THE MOST DIFFICULT PART OF OUR WHOLE ENTERPRISE",
+    "group": "LibriSpeech test-clean (human)"
+  }
+]

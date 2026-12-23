@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.cache/
+.swiftpm/
+dist/
+*.app/
+*.gguf
+*.mlmodelc/
+Verification/Audio/dictation-*.wav

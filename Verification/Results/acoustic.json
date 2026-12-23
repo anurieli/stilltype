@@ -1,0 +1,6 @@
+{
+  "completed": false,
+  "reason": "The test editor lost focus during release the recording chord and insert.",
+  "release": "1.3",
+  "earlier_run": "Release 1.0 recognized the known phrase through the physical microphone and used clipboard fallback."
+}

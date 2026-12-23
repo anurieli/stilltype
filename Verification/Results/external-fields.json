@@ -1,0 +1,9 @@
+{
+  "release": "1.5",
+  "verified": {
+    "AppKit NSTextView": true,
+    "WebKit textarea": true
+  },
+  "method": "Temporary two-field native and web editors, verified outside Stilltype. Paste Back replaced a selection in a second field. First field unchanged.",
+  "chrome": "Earlier Chrome test confirmed insertion; timed undo declined."
+}

@@ -1,0 +1,291 @@
+import AVFoundation
+import AppKit
+import ApplicationServices
+import Carbon
+import DictationCore
+
+private func attribute(_ item: AXUIElement, _ name: String) -> CFTypeRef? {
+  var value: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(item, name as CFString, &value) == .success else {
+    return nil
+  }
+  return value
+}
+private func element(_ object: CFTypeRef?) -> AXUIElement? {
+  guard let object, CFGetTypeID(object) == AXUIElementGetTypeID() else { return nil }
+  return (object as! AXUIElement)
+}
+private func isWebField(_ field: AXUIElement) -> Bool {
+  var node: AXUIElement? = field
+  for _ in 0..<32 {
+    guard let current = node else { return false }
+    if attribute(current, kAXRoleAttribute) as? String == "AXWebArea" { return true }
+    node = element(attribute(current, kAXParentAttribute))
+  }
+  return false
+}
+final class AXField: FieldAccess {
+  let pid: pid_t, app: AXUIElement, field: AXUIElement, window: AXUIElement
+  let direct: Bool
+  static func prepareAccessibility(for application: NSRunningApplication?) {
+    guard AXIsProcessTrusted(), let application, application.processIdentifier != getpid() else {
+      return
+    }
+    let app = AXUIElementCreateApplication(application.processIdentifier)
+    AXUIElementSetMessagingTimeout(app, 0.15)
+    _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    _ = attribute(app, kAXFocusedUIElementAttribute)
+  }
+  private static func editor(in app: AXUIElement) -> AXUIElement? {
+    guard let focus = element(attribute(app, kAXFocusedUIElementAttribute)) else { return nil }
+    var current: AXUIElement? = focus
+    for _ in 0..<8 {
+      guard let node = current else { break }
+      if attribute(node, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole { return nil }
+      if attribute(node, kAXSelectedTextRangeAttribute) != nil { return node }
+      current = element(attribute(node, kAXParentAttribute))
+    }
+    return nil
+  }
+  init?() {
+    guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication else {
+      return nil
+    }
+    pid = front.processIdentifier
+    app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.25)
+    var focused = Self.editor(in: app)
+    if focused == nil {
+      _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+      _ = AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+      focused = Self.editor(in: app)
+    }
+    guard let focused, let win = element(attribute(app, kAXFocusedWindowAttribute)),
+      attribute(focused, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole
+    else { return nil }
+    var writable: DarwinBoolean = false
+    direct =
+      AXUIElementIsAttributeSettable(focused, kAXSelectedTextAttribute as CFString, &writable)
+      == .success && writable.boolValue && !isWebField(focused)
+    let role = attribute(focused, kAXRoleAttribute) as? String ?? ""
+    let editable = attribute(focused, "AXEditable") as? Bool ?? false
+    guard direct || [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) || editable
+    else { return nil }
+    field = focused
+    window = win
+    AXUIElementSetMessagingTimeout(field, 0.25)
+  }
+  private func focused() -> Bool {
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+      let current = Self.editor(in: app), CFEqual(current, field),
+      let win = element(attribute(app, kAXFocusedWindowAttribute)), CFEqual(win, window)
+    else { return false }
+    return true
+  }
+  func read() -> FieldState? {
+    guard focused(), let value = attribute(field, kAXValueAttribute) as? String,
+      let selection = attribute(field, kAXSelectedTextRangeAttribute),
+      CFGetTypeID(selection) == AXValueGetTypeID()
+    else { return nil }
+    var range = CFRange()
+    guard AXValueGetValue(selection as! AXValue, .cfRange, &range), range.location >= 0,
+      range.length >= 0
+    else { return nil }
+    return FieldState(value, NSRange(location: range.location, length: range.length))
+  }
+  func select(_ range: NSRange) -> Bool {
+    var r = CFRange(location: range.location, length: range.length)
+    guard focused(), let value = AXValueCreate(.cfRange, &r) else { return false }
+    return AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
+      == .success
+  }
+  // A receipt may read the original field after a focus transition. All writes
+  // and every undo still require the original window, field and selection.
+  func showsValue(_ expected: String) -> Bool {
+    guard let value = attribute(field, kAXValueAttribute) as? String else { return false }
+    if value == expected { return true }
+    func displayedText(_ text: String) -> String {
+      text.replacingOccurrences(of: "\r\n", with: "\n")
+        .replacingOccurrences(of: "\u{00a0}", with: " ")
+    }
+    return displayedText(value) == displayedText(expected)
+  }
+  func insert(_ text: String, replacing before: FieldState, expected: String) -> Bool {
+    guard read() == before else { return false }
+    if !direct { return ClipboardPaste.perform(text, in: self) }
+    _ = replaceSelected(text)
+    let deadline = ProcessInfo.processInfo.systemUptime + 0.32
+    repeat {
+      if showsValue(expected) { return true }
+      Thread.sleep(forTimeInterval: 0.01)
+    } while ProcessInfo.processInfo.systemUptime < deadline
+    return false
+  }
+  func replaceSelected(_ text: String) -> Bool {
+    guard focused() else { return false }
+    if !direct { return ClipboardPaste.perform(text, in: self) }
+    return AXUIElementSetAttributeValue(
+      field, kAXSelectedTextAttribute as CFString, text as CFString) == .success
+  }
+}
+struct Clipboard: ClipboardSink {
+  let board: NSPasteboard
+  init(_ board: NSPasteboard = .general) { self.board = board }
+  var revision: Int? { board.changeCount }
+  func contains(_ text: String) -> Bool { board.string(forType: .string) == text }
+  func put(_ text: String) -> Bool {
+    board.clearContents()
+    return board.setString(text, forType: .string)
+  }
+}
+extension BindingKey {
+  static func flags(_ f: CGEventFlags) -> Int {
+    (f.contains(.maskControl) ? 1 : 0) | (f.contains(.maskAlternate) ? 2 : 0)
+      | (f.contains(.maskShift) ? 4 : 0) | (f.contains(.maskCommand) ? 8 : 0)
+      | (f.contains(.maskSecondaryFn) ? 16 : 0)
+  }
+  var label: String {
+    var s = [(1, "⌃"), (2, "⌥"), (4, "⇧"), (8, "⌘"), (16, "fn")].filter { mods & $0.0 != 0 }.map(
+      \.1
+    ).joined()
+    if let key {
+      let names = [
+        49: "Space", 53: "Esc", 36: "Return", 48: "Tab", 51: "Delete", 123: "←", 124: "→", 125: "↓",
+        126: "↑",
+      ]
+      s += names[key] ?? Self.keyName(key)
+    }
+    return s
+  }
+  private static func keyName(_ code: Int) -> String {
+    let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource().takeRetainedValue()
+    guard let ptr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else {
+      return "Key \(code)"
+    }
+    let data = unsafeBitCast(ptr, to: CFData.self)
+    let layout = UnsafeRawPointer(CFDataGetBytePtr(data)!).assumingMemoryBound(
+      to: UCKeyboardLayout.self)
+    var state: UInt32 = 0
+    var count = 0
+    var buffer = [UniChar](repeating: 0, count: 8)
+    let result = UCKeyTranslate(
+      layout, UInt16(code), UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+      OptionBits(kUCKeyTranslateNoDeadKeysBit), &state, 8, &count, &buffer)
+    return result == noErr && count > 0
+      ? String(utf16CodeUnits: buffer, count: count).uppercased() : "Key \(code)"
+  }
+}
+final class Keys {
+  private var port: CFMachPort?
+  private var source: CFRunLoopSource?
+  private var router = ShortcutRouter()
+  var hold = HoldShortcut()
+  var usesHold = true
+  var locked: () -> Bool = { false }
+  var onHold: (HoldEffect) -> Void = { _ in }
+  var pending: DispatchWorkItem?
+  var bindings = BindingKey.defaults
+  var phase: () -> Phase = { .idle }
+  var onAction: (Action) -> Void = { _ in }
+  var learn: ((BindingKey) -> Void)?
+  private var learnMods = 0
+  private var ignoreUp: Int?
+  var active: Bool { port != nil }
+  func start() -> Bool {
+    guard port == nil else { return true }
+    let kinds: [CGEventType] = [
+      .flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+      .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel,
+    ]
+    let mask = kinds.reduce(UInt64(0)) { $0 | 1 << $1.rawValue }
+    let callback: CGEventTapCallBack = { _, type, event, ref in
+      let keys = Unmanaged<Keys>.fromOpaque(ref!).takeUnretainedValue()
+      if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        keys.router = ShortcutRouter()
+        keys.hold = HoldShortcut()
+        keys.pending?.cancel()
+        if keys.usesHold && keys.phase() == .recording && !keys.locked() {
+          DispatchQueue.main.async { keys.onHold(.cancel) }
+        }
+        if let p = keys.port { CGEvent.tapEnable(tap: p, enable: true) }
+        return Unmanaged.passUnretained(event)
+      }
+      let mods = BindingKey.flags(event.flags)
+      let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
+      if type == .keyUp, keys.ignoreUp == code {
+        keys.ignoreUp = nil
+        return nil
+      }
+      if let learn = keys.learn {
+        if type == .flagsChanged {
+          keys.learnMods |= mods
+          if mods == 0, keys.learnMods != 0 {
+            let value = BindingKey(keys.learnMods)
+            keys.endLearn()
+            learn(value)
+          }
+        } else if type == .keyDown {
+          keys.ignoreUp = code
+          keys.endLearn()
+          learn(.init(mods, code))
+          return nil
+        }
+        return Unmanaged.passUnretained(event)
+      }
+      let input: KeyEvent
+      switch type {
+      case .flagsChanged: input = .flags(mods)
+      case .keyDown:
+        input = .down(code, mods, event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+      case .keyUp: input = .up(code)
+      default: input = .pointer
+      }
+      var regular = keys.bindings
+      if keys.usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
+        let cancel = regular[.cancel]
+      {
+        let (effect, consumed) = keys.hold.handle(
+          input, phase: keys.phase(), locked: keys.locked(), start: start, lock: lock,
+          cancel: cancel)
+        if let effect {
+          keys.pending?.cancel()
+          if effect == .arm {
+            let work = DispatchWorkItem { [weak keys] in
+              guard let keys, let action = keys.hold.fire() else { return }
+              keys.onHold(action)
+            }
+            keys.pending = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+          } else if effect != .disarm {
+            DispatchQueue.main.async { keys.onHold(effect) }
+          }
+        }
+        if lock.key != nil { regular.removeValue(forKey: .lock) }
+        if consumed { return nil }
+      }
+      let (action, consume) = keys.router.handle(
+        input, time: ProcessInfo.processInfo.systemUptime, phase: keys.phase(),
+        bindings: regular)
+      if let action { DispatchQueue.main.async { keys.onAction(action) } }
+      return consume ? nil : Unmanaged.passUnretained(event)
+    }
+    guard
+      let tap = CGEvent.tapCreate(
+        tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+        eventsOfInterest: mask, callback: callback,
+        userInfo: Unmanaged.passUnretained(self).toOpaque())
+    else { return false }
+    port = tap
+    source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    CGEvent.tapEnable(tap: tap, enable: true)
+    return true
+  }
+  func endLearn() {
+    learn = nil
+    learnMods = 0
+    pending?.cancel()
+    hold = HoldShortcut()
+    router = ShortcutRouter()
+  }
+}

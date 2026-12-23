@@ -1,0 +1,617 @@
+import AVFoundation
+import AppKit
+import DictationCore
+import SwiftUI
+
+struct Preferences: Codable {
+  var showMenuBarIcon: Bool?
+  var diagnosticLogging: Bool?
+  var holdToTalk: Bool?
+  var mode = Mode.light
+  var model = ""  // The bundled model is the measured default.
+  var undoSeconds = 5
+  var keepAudio = false
+  var useProfiles = false
+  var profiles = [
+    "com.apple.mail": Profile.email, "com.apple.MobileSMS": .messaging, "com.apple.Notes": .notes,
+    "com.apple.dt.Xcode": .code,
+  ]
+  var bindings = BindingKey.defaults
+}
+struct Library: Codable {
+  var feedback: [FeedbackNote]?
+  var entries = [Entry]()
+  var terms = [Term]()
+  var preferences = Preferences()
+}
+enum Page: String, CaseIterable {
+  case desk = "Dictation"
+  case history = "History"
+  case dictionary = "Dictionary"
+  case settings = "Settings"
+  case feedback = "Feedback"
+  var icon: String {
+    switch self {
+    case .feedback: return "bubble.left"
+    case .desk: return "waveform"
+    case .history: return "clock.arrow.circlepath"
+    case .dictionary: return "character.book.closed"
+    case .settings: return "slider.horizontal.3"
+    }
+  }
+}
+@MainActor final class Studio: ObservableObject {
+  @Published var library = Library()
+  @Published var dataRevision = 0
+  let diagnostics: LocalDiagnostics
+  var canChangeData: Bool { phase == .idle && !lockedLibrary }
+  @Published var widgetHovered = false
+  @Published var recordingLocked = false
+  @Published var previewText = ""
+  @Published var previewFraction = 1.0
+  var receiptSpan = 3.0
+  private var capturedPID: pid_t?
+  @Published var page = Page.desk
+  @Published var phase = Phase.idle
+  @Published var elapsed: Double = 0
+  @Published var levels = Array(repeating: 0.0, count: 20)
+  @Published var ready = false
+  @Published var warming = false
+  @Published var installing: String?
+  @Published var learning: Action?
+  @Published var message = ""
+  @Published var notice = ""
+  @Published var receipt = ""
+  @Published var receiptIcon = "checkmark"
+  @Published var remaining = 0
+  @Published var mic = false
+  @Published var access = false
+  @Published var keysReady = false
+  @Published var models = [Model]()
+  var defaultModel: String = ""
+  var selected: Model? {
+    models.first {
+      $0.file == (library.preferences.model.isEmpty ? defaultModel : library.preferences.model)
+    }
+  }
+  let keys = Keys(), recorder = Recorder(), speech = SpeechEngine(), cleanup = CleanupEngine(),
+    delivery = Delivery()
+  let root: URL, resources: URL, runtime: URL
+  var clipboard: ClipboardSink = Clipboard()
+  var destinationProvider: () -> Destination? = { AXField().flatMap(Destination.init) }
+  var onHUD: (Bool) -> Void = { _ in }
+  var onOpenStudio: (Page) -> Void = { _ in }
+  func hoverWidget(_ hover: Bool) {
+    guard widgetHovered != hover else { return }
+    widgetHovered = hover
+    if phase == .idle && receipt.isEmpty { onHUD(true) }
+  }
+  func openFromWidget(_ page: Page) {
+    hoverWidget(false)
+    onOpenStudio(page)
+  }
+  var onMenu: () -> Void = {}
+  private var state = Session(), destination: Destination?, ticket: UndoTicket?, file: URL?,
+    inFlight: Task<Void, Never>?
+  private var capturedApp = "", capturedBundle = "", receiptUntil: Double = 0, undoUntil: Double = 0,
+    lastAccessCheck: Double = 0, lockedLibrary = false
+  private var timer: Timer?, observers = [NSObjectProtocol]()
+  private var activePrefs = Preferences(), activeTerms = [Term](), activeExamples = [Entry]()
+  private var generation = UUID()
+  var uptime: Double { ProcessInfo.processInfo.systemUptime }
+  init(root: URL = Files.root, resources: URL = Files.resources, runtime: URL? = nil) {
+    self.diagnostics = LocalDiagnostics(root: root)
+    self.root = root
+    self.resources = resources
+    self.runtime =
+      runtime
+      ?? resources.appendingPathComponent("../Helpers/Inference/llama-server").standardizedFileURL
+  }
+  func launch(interactive: Bool = true) {
+    do {
+      try Files.dir(root)
+      try Files.dir(root.appendingPathComponent("Temporary"))
+      try Files.dir(root.appendingPathComponent("Recordings"))
+      let db = root.appendingPathComponent("Library.json")
+      if Files.fm.fileExists(atPath: db.path) {
+        do { library = try JSONDecoder().decode(Library.self, from: Data(contentsOf: db)) } catch {
+          lockedLibrary = true
+          throw Issue(
+            "The history file could not be read. Your library has been preserved at \(db.path).")
+        }
+      }
+      for f
+        in (try? Files.fm.contentsOfDirectory(
+          at: root.appendingPathComponent("Temporary"), includingPropertiesForKeys: nil)) ?? []
+      where f.pathExtension == "wav" { try? Files.fm.removeItem(at: f) }
+      models = try Files.catalog(resources)
+      defaultModel =
+        (try String(
+          contentsOf: resources.appendingPathComponent("DefaultModel.txt"), encoding: .utf8))
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    } catch { message = error.localizedDescription }
+    library.preferences.bindings = BindingKey.defaults.merging(library.preferences.bindings) {
+      _, stored in stored
+    }
+    keys.usesHold = library.preferences.holdToTalk ?? true
+    keys.locked = { [weak self] in self?.recordingLocked ?? false }
+    keys.onHold = { [weak self] in self?.gesture($0) }
+    keys.bindings = library.preferences.bindings
+    keys.phase = { [weak self] in self?.phase ?? .idle }
+    keys.onAction = { [weak self] in self?.act($0) }
+    recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
+    }
+    if interactive {
+      refreshPermissions()
+      observers.append(
+        NSWorkspace.shared.notificationCenter.addObserver(
+          forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+          let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+          Task { @MainActor in
+            guard let self else { return }
+            if self.phase == .idle && self.access { AXField.prepareAccessibility(for: app) }
+            if self.phase != .idle, app?.processIdentifier != self.capturedPID {
+              self.destination = nil
+            }
+            if self.ticket != nil {
+              self.ticket = nil
+              self.remaining = 0
+            }
+            if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+              self.stopLearning()
+            }
+          }
+        })
+      observers.append(
+        NotificationCenter.default.addObserver(
+          forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main
+        ) { [weak self] note in
+          guard let device = note.object as? AVCaptureDevice, device.hasMediaType(.audio) else {
+            return
+          }
+          Task { @MainActor in
+            self?.failRecording("An audio input disconnected. The recording was cancelled.")
+          }
+        })
+    }
+    timer = Timer.scheduledTimer(withTimeInterval: 0.09, repeats: true) { [weak self] _ in
+      Task { @MainActor in self?.tick(interactive: interactive) }
+    }
+    log(.launched)
+    warm()
+  }
+  func save() { _ = commit(library) }
+  @discardableResult func commit(_ updated: Library) -> Bool {
+    guard !lockedLibrary else { return false }
+    do {
+      let url = root.appendingPathComponent("Library.json")
+      try JSONEncoder().encode(updated).write(to: url, options: .atomic)
+      library = updated
+      dataRevision += 1
+      onMenu()
+      try? Files.fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+      return true
+    } catch { message = "Couldn't save the local library. " + error.localizedDescription; return false }
+  }
+  func warm() {
+    guard !warming, phase == .idle, !lockedLibrary else { return }
+    warming = true
+    ready = false
+    let stamp = UUID()
+    generation = stamp
+    Task {
+      defer {
+        warming = false
+        onMenu()
+      }
+      do {
+        try await speech.prepare(folder: resources.appendingPathComponent("Models/Speech"))
+        if library.preferences.mode != .verbatim {
+          if let selected, let path = Files.model(selected, resources: resources) {
+            do { try await cleanup.prepare(model: path, runtime: runtime) } catch {
+              message =
+                "Speech is ready. Local cleanup rules are active. " + error.localizedDescription
+            }
+          } else {
+            await cleanup.stop()
+            message = "Speech is ready. Select an installed cleanup model in Settings."
+          }
+        } else {
+          await cleanup.stop()
+        }
+        if generation == stamp { ready = true; log(.modelsReady, model: selected?.name) }
+      } catch { log(.modelFailure, errorCode: (error as NSError).code); message = error.localizedDescription }
+    }
+  }
+  func install(_ model: Model) {
+    guard installing == nil else { return }
+    installing = model.id
+    Task {
+      defer { installing = nil }
+      do { try await Files.install(model) } catch { message = error.localizedDescription }
+    }
+  }
+  func refreshPermissions() {
+    let previous = [mic, access, keysReady]
+    mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    let granted = AXIsProcessTrusted()
+    if granted && !access {
+      AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
+    }
+    access = granted
+    keysReady = access && keys.start()
+    if previous != [mic, access, keysReady] { log(.permissionsChanged) }
+  }
+  func permissions(_ kind: String) {
+    switch kind {
+    case "Microphone":
+      if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+        AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
+          DispatchQueue.main.async { self?.refreshPermissions() }
+        }
+        return
+      }
+    case "Accessibility":
+      _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    default: _ = CGRequestListenEventAccess()
+    }
+    let anchor =
+      ["Microphone": "Microphone", "Accessibility": "Accessibility", "Keyboard": "ListenEvent"][
+        kind] ?? "Accessibility"
+    if let url = URL(
+      string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + anchor)
+    {
+      NSWorkspace.shared.open(url)
+    }
+  }
+  func learn(_ action: Action) {
+    guard keysReady, phase == .idle else {
+      message = "Enable Accessibility and keyboard access before recording a shortcut."
+      return
+    }
+    learning = action
+    keys.learn = { [weak self] binding in
+      guard let self else { return }
+      self.learning = nil
+      if self.library.preferences.bindings.contains(where: {
+        $0.key != action && $0.value == binding
+      }) {
+        self.message = "That shortcut is assigned to another action."
+        return
+      }
+      if binding.mods == 0 && (action == .toggle || action == .recall || action == .lock) {
+        self.message = "Include a modifier in an always-active shortcut."
+        return
+      }
+      self.library.preferences.bindings[action] = binding
+      self.keys.bindings = self.library.preferences.bindings
+      self.save()
+    }
+  }
+  func stopLearning() {
+    guard learning != nil || keys.learn != nil else { return }
+    keys.endLearn()
+    learning = nil
+  }
+  func gesture(_ effect: HoldEffect) {
+    switch effect {
+    case .start:
+      if phase == .idle {
+        recordingLocked = false
+        begin()
+      }
+    case .lock: act(.lock)
+    case .finish: if phase == .recording || phase == .paused { finish() }
+    case .cancel: if phase == .recording || phase == .paused { cancel() }
+    case .arm, .disarm: break
+    }
+  }
+  func act(_ action: Action) {
+    if action == .recall {
+      guard phase == .idle else { return }
+      guard let latest = library.entries.first else {
+        toast("Nothing to paste yet", "text.badge.minus")
+        return
+      }
+      let result = delivery.send(latest.correction ?? latest.clean, id: UUID(), to: destinationProvider(),
+                                 clipboard: clipboard, now: uptime, countdown: library.preferences.undoSeconds)
+      log(.pasteBack, session: latest.id, outcome: delivery.lastReason.rawValue)
+      show(result, text: latest.correction ?? latest.clean)
+      return
+    }
+    switch action {
+    case .toggle:
+      if phase == .idle {
+        recordingLocked = true
+        begin()
+      } else if phase == .recording || phase == .paused {
+        finish()
+      }
+    case .lock:
+      if phase == .idle {
+        recordingLocked = true
+        begin()
+      } else if phase == .recording || phase == .paused {
+        recordingLocked = true
+        onHUD(true)
+      }
+    case .pause:
+      guard state.apply(.pause) else { return }
+      do {
+        if state.phase == .paused {
+          elapsed = recorder.elapsed
+          recorder.pause()
+          log(.paused, session: state.id)
+        } else {
+          try recorder.resume()
+          log(.resumed, session: state.id)
+        }
+        sync()
+      } catch { failRecording(error.localizedDescription) }
+    case .cancel: cancel()
+    case .recall: break
+    }
+  }
+  private func begin() {
+    guard ready, !warming else {
+      log(.recordingFailed, outcome: warming ? "warming_models" : "models_unavailable")
+      toast(warming ? "Warming local models" : "Open Settings to prepare models", "cpu")
+      return
+    }
+    guard
+      recorder.fixtureInput != nil
+        || AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    else {
+      log(.recordingFailed, outcome: "microphone_permission")
+      message = "Allow Microphone in Settings to record."
+      permissions("Microphone")
+      return
+    }
+    captureContext()
+    let path = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
+    do {
+      try recorder.start(path)
+      file = path
+      _ = state.apply(.toggle)
+      log(.recordingStarted, session: state.id, outcome: destination == nil ? "no_field" : "field_captured")
+      sync()
+      onHUD(true)
+    } catch {
+      try? Files.fm.removeItem(at: path)
+      destination = nil
+      message = error.localizedDescription
+      log(.recordingFailed, outcome: "audio_engine", errorCode: (error as NSError).code)
+      toast("Microphone unavailable", "mic.slash")
+    }
+  }
+  private func captureContext() {
+    stopLearning()
+    notice = ""
+    previewText = ""
+    receipt = ""
+    remaining = 0
+    ticket = nil
+    elapsed = 0
+    levels = Array(repeating: 0, count: 20)
+    let app = NSWorkspace.shared.frontmostApplication
+    capturedPID = app?.processIdentifier
+    capturedApp = app?.localizedName ?? ""
+    capturedBundle = app?.bundleIdentifier ?? ""
+    destination = destinationProvider()
+    activePrefs = library.preferences
+    activeTerms = library.terms
+    activeExamples = Array(library.entries.filter(\.approved).prefix(3))
+  }
+  // Uses the production finishing, history, formatting and delivery pipeline for a recorded fixture.
+  func runFixture(_ url: URL, duration: Double) throws {
+    guard ready, phase == .idle else { throw Issue("The studio is busy.") }
+    captureContext()
+    let owned = root.appendingPathComponent("Temporary/\(UUID().uuidString).wav")
+    try Files.fm.copyItem(at: url, to: owned)
+    file = owned
+    _ = state.apply(.toggle)
+    sync()
+    elapsed = duration
+    finish(fixture: true)
+  }
+  private func finish(fixture: Bool = false) {
+    guard let path = file, state.apply(.toggle) else { return }
+    if !fixture {
+      if phase != .paused { elapsed = recorder.elapsed }
+      recorder.stop()
+    }
+    sync()
+    onHUD(true)
+    let token = state.id
+    let duration = elapsed
+    let prefs = activePrefs
+    let terms = activeTerms
+    let profile = prefs.useProfiles ? prefs.profiles[capturedBundle] ?? .standard : .standard
+    let prompt = FormatterEngine.prompt(prefs.mode, profile, terms: terms, examples: activeExamples)
+    let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
+    let app = capturedApp
+    inFlight = Task {
+      // This task exclusively owns the file once transcription starts, including cancellation.
+      defer { try? Files.fm.removeItem(at: path) }
+      do {
+        let started = uptime
+        let raw = try await speech.transcribe(path)
+        guard state.recognized(token), !Task.isCancelled else { return }
+        sync()
+        let recognized = uptime
+        log(.transcribed, session: token, seconds: recognized - started)
+        let output: String
+        let detail: String?
+        do {
+          if prefs.mode != .verbatim {
+            guard let selected, let path = Files.model(selected, resources: resources) else {
+              throw Issue("Cleanup model unavailable.")
+            }
+            try await cleanup.prepare(model: path, runtime: runtime)
+          }
+          (output, detail) = try await cleanup.edit(
+            raw, mode: prefs.mode, terms: terms, instruction: prompt)
+        } catch {
+          output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
+          detail = "Cleanup unavailable · light rules used"
+        }
+        guard state.complete(token), !Task.isCancelled else { return }
+        guard !output.isEmpty else {
+          file = nil
+          destination = nil
+          sync()
+          toast("No text to insert", "text.badge.minus")
+          return
+        }
+        if detail != nil { log(.cleanupFallback, session: token) }
+        var e = Entry(
+          raw: raw, clean: output, model: detail.map { model + " · " + $0 } ?? model,
+          mode: prefs.mode, profile: profile, application: app, seconds: duration,
+          asrSeconds: recognized - started, cleanSeconds: uptime - recognized, dictionary: terms,
+          instruction: prompt)
+        e.id = token
+        if prefs.keepAudio {
+          let name = e.id.uuidString + ".wav"
+          do {
+            try Files.fm.moveItem(at: path, to: root.appendingPathComponent("Recordings/" + name))
+            e.audioFile = name
+          } catch { message = "Recording could not be archived." }
+        }
+        library.entries.insert(e, at: 0)
+        save()
+        file = nil
+        notice = detail ?? ""
+        sync()
+        let result = delivery.send(
+          output, id: token, to: destination, clipboard: clipboard, now: uptime,
+          countdown: prefs.undoSeconds)
+        log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
+        destination = nil
+        show(result, text: output)
+      } catch {
+        guard state.id == token else { return }
+        file = nil
+        _ = state.apply(.cancel)
+        sync()
+        destination = nil
+        message = error.localizedDescription
+        log(.processingFailed, session: token, outcome: phase.rawValue, errorCode: (error as NSError).code)
+        toast("Transcription stopped", "exclamationmark.circle")
+      }
+    }
+  }
+  func cancel() {
+    let recording = phase == .recording || phase == .paused
+    let token = state.id
+    guard state.apply(.cancel) else { return }
+    log(.cancelled, session: token)
+    inFlight?.cancel()
+    recorder.stop()
+    if recording, let file { try? Files.fm.removeItem(at: file) }
+    self.file = nil
+    destination = nil
+    sync()
+    toast("Cancelled", "xmark")
+  }
+  func failRecording(_ reason: String) {
+    if phase == .recording || phase == .paused {
+      cancel()
+      message = reason
+      toast("Recording interrupted", "mic.slash")
+    }
+  }
+  func sync() {
+    phase = state.phase
+    onMenu()
+    onHUD(true)
+  }
+  func show(_ result: DeliveryResult, text: String) {
+    switch result {
+    case .inserted(let token):
+      toast("Pasted", "checkmark")
+      ticket = token
+      remaining = token == nil ? 0 : library.preferences.undoSeconds
+      undoUntil = uptime + Double(remaining)
+      receiptUntil = uptime + 0.95
+      onMenu()
+    case .clipboard, .retained:
+      let copied: Bool
+      if case .clipboard = result { copied = true } else { copied = false }
+      toast(
+        copied ? "Copied to clipboard" : "Saved in History", copied ? "doc.on.clipboard" : "clock")
+      previewText = text
+      previewFraction = 1
+      receiptSpan = 6
+      receiptUntil = uptime + receiptSpan
+
+    case .duplicate: break
+    }
+    onHUD(true)
+  }
+  func copyPreview() {
+    guard !previewText.isEmpty else { return }
+    if clipboard.put(previewText) { toast("Copied", "checkmark") }
+  }
+  func dismissReceipt() {
+    previewText = ""
+    receipt = ""
+    remaining = 0
+    ticket = nil
+    onHUD(false)
+  }
+
+  func undo() {
+    let ok = ticket?.undo(at: uptime) == true
+    log(.undo, outcome: ok ? "restored" : "declined")
+    toast(
+      ok ? "Insertion undone" : "Text changed · undo expired", ok ? "arrow.uturn.backward" : "lock")
+  }
+  func toast(_ text: String, _ icon: String) {
+    previewText = ""
+    previewFraction = 1
+    receiptSpan = 3
+    receipt = text
+    receiptIcon = icon
+    ticket = nil
+    remaining = 0
+    receiptUntil = uptime + 3.0
+    onHUD(true)
+    onMenu()
+  }
+  func tick(interactive: Bool) {
+    if phase == .recording {
+      elapsed = recorder.elapsed
+      levels.removeFirst()
+      levels.append(recorder.power)
+    }
+    if phase == .idle && !receipt.isEmpty {
+      if !previewText.isEmpty {
+        previewFraction = min(1, max(0, (receiptUntil - uptime) / receiptSpan))
+      }
+      if uptime >= receiptUntil {
+        receipt = ""
+        previewText = ""
+        onHUD(false)
+        onMenu()
+      }
+    }
+    if ticket != nil {
+      let left = max(0, Int(ceil(undoUntil - uptime)))
+      if remaining != left {
+        remaining = left
+        if left == 0 { ticket = nil }
+        onMenu()
+      }
+    }
+    if interactive, uptime - lastAccessCheck > 1.2 {
+      lastAccessCheck = uptime
+      refreshPermissions()
+    }
+  }
+  func shutdown() async {
+    timer?.invalidate()
+    cancel()
+    await cleanup.stop()
+  }
+}

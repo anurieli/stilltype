@@ -1,0 +1,22 @@
+{
+  "release": "1.5",
+  "test": "closedStudioHoldLockPreviewAndTimeout",
+  "source": "Muted recorded phrase routed into the shared production input tap",
+  "studio_window_closed": true,
+  "dormant_panel_visible": true,
+  "nonactivating_panel": true,
+  "hold": true,
+  "lock": true,
+  "pause_resume": true,
+  "submit": true,
+  "fallback_preview_text": "Hello, John.",
+  "clipboard_copy": true,
+  "countdown_bar": true,
+  "dismiss": true,
+  "automatic_expiry_to_dormant": true,
+  "hover_expands_and_retracts": true,
+  "hover_controls": [
+    "Record",
+    "Settings"
+  ]
+}
