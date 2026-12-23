@@ -153,6 +153,24 @@ private final class Board: ClipboardSink {
   }
 }
 struct DeliveryTests {
+  @Test func originalUnchangedFieldCanReceivePasteAfterFocusReturns() throws {
+    let field = FakeField()
+    let board = Board()
+    let destination = try #require(Destination(field))
+    field.focused = false
+    #expect(!destination.isUnchanged())
+    field.focused = true
+    let delivery = Delivery()
+    let result = delivery.send(
+      "Hi", id: UUID(), to: destination, clipboard: board, now: 1, countdown: 5)
+    guard case .inserted = result else {
+      Issue.record("The restored original field should receive the dictation")
+      return
+    }
+    #expect(field.state.value == "hello Hi world")
+    #expect(field.writes == 1)
+    #expect(board.value == "previous")
+  }
   @Test func confirmedPasteStaysSuccessfulWhenFocusMovesBeforeUndoCheck() {
     final class Editor: FieldAccess {
       var didPaste = false

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- Keep the original dictation field through transient app activation changes and verify the saved field immediately before insertion.
+
 ## 1.6.2
 
 - Restore Command-Q to quit Stilltype when its window is active.
