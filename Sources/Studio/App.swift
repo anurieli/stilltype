@@ -10,6 +10,24 @@ import SwiftUI
     super.init()
   }
   var item: NSStatusItem!, window: NSWindow!, hud: NSPanel!
+  func makeStatusMenu() -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    for (name, action, key) in [
+      ("Open Stilltype", #selector(openStudio), ""),
+      ("Start / finish dictation", #selector(toggle), ""),
+      ("Paste Back", #selector(recall), ""),
+      ("Settings…", #selector(settings), ""),
+      ("Undo Last Paste", #selector(undoLastPaste), ""),
+      ("Quit Stilltype", #selector(quit), "q"),
+    ] {
+      let entry = NSMenuItem(title: name, action: action, keyEquivalent: key)
+      entry.target = self
+      menu.addItem(entry)
+    }
+    menu.item(withTitle: "Undo Last Paste")?.isHidden = true
+    return menu
+  }
   func applicationDidFinishLaunching(_ note: Notification) {
     guard hud == nil else { return }
     if let id = Bundle.main.bundleIdentifier,
@@ -25,18 +43,7 @@ import SwiftUI
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.image = NSImage(
       systemSymbolName: "waveform", accessibilityDescription: "Stilltype")
-    let menu = NSMenu()
-    menu.autoenablesItems = false
-    for (name, action) in [
-      ("Open Stilltype", #selector(openStudio)), ("Start / finish dictation", #selector(toggle)),
-      ("Paste Back", #selector(recall)), ("Settings…", #selector(settings)),
-      ("Undo Last Paste", #selector(undoLastPaste)), ("Quit Stilltype", #selector(quit)),
-    ] {
-      let entry = NSMenuItem(title: name, action: action, keyEquivalent: "")
-      entry.target = self
-      menu.addItem(entry)
-    }
-    menu.item(withTitle: "Undo Last Paste")?.isHidden = true
+    let menu = makeStatusMenu()
     item.menu = menu
     let mainMenu = NSMenu()
     let appItem = NSMenuItem()
