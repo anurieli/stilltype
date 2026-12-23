@@ -50,7 +50,6 @@ enum Page: String, CaseIterable {
   @Published var previewText = ""
   @Published var previewFraction = 1.0
   var receiptSpan = 3.0
-  private var capturedPID: pid_t?
   @Published var page = Page.desk
   @Published var phase = Phase.idle
   @Published var elapsed: Double = 0
@@ -151,9 +150,8 @@ enum Page: String, CaseIterable {
           Task { @MainActor in
             guard let self else { return }
             if self.phase == .idle && self.access { AXField.prepareAccessibility(for: app) }
-            if self.phase != .idle, app?.processIdentifier != self.capturedPID {
-              self.destination = nil
-            }
+            // Keep the recorded field through transient activation changes.
+            // Delivery checks the original app, window, field, text and selection.
             if self.ticket != nil {
               self.ticket = nil
               self.remaining = 0
@@ -401,7 +399,6 @@ enum Page: String, CaseIterable {
     elapsed = 0
     levels = Array(repeating: 0, count: 20)
     let app = NSWorkspace.shared.frontmostApplication
-    capturedPID = app?.processIdentifier
     capturedApp = app?.localizedName ?? ""
     capturedBundle = app?.bundleIdentifier ?? ""
     destination = destinationProvider()

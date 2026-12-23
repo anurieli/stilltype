@@ -105,6 +105,12 @@ import DictationCore
       }
       try front()
       try await Task.sleep(nanoseconds: UInt64((duration + 0.25) * 1e9))
+      // A queued activation notification can arrive while the original editor
+      // is already frontmost again. The captured field must still be usable.
+      NSWorkspace.shared.notificationCenter.post(
+        name: NSWorkspace.didActivateApplicationNotification, object: nil,
+        userInfo: [NSWorkspace.applicationUserInfoKey: NSRunningApplication.current])
+      try await Task.sleep(nanoseconds: 50_000_000)
       try await release()
       try await wait({ s.phase == .idle && s.library.entries.count == 1 })
       stage = "verify text in editor"
