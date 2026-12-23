@@ -1,12 +1,12 @@
 {
-  "load_seconds" : 0.1521033749995695,
+  "load_seconds" : 0.2041497916688968,
   "samples" : [
     {
       "audio_seconds" : 1.7034374999999999,
       "expected" : "Hello comma John period",
       "file" : "Audio\/dictation-1.wav",
       "raw" : "Hello, John period.",
-      "seconds" : 0.054831791665492347,
+      "seconds" : 0.076106000000436325,
       "source" : "macOS Samantha (synthetic)"
     },
     {
@@ -14,7 +14,7 @@
       "expected" : "Um let's schedule it for Tuesday actually no Wednesday at five period",
       "file" : "Audio\/dictation-2.wav",
       "raw" : "Um let's schedule it for Tuesday actually no Wednesday at 5 period.",
-      "seconds" : 0.052092541667661862,
+      "seconds" : 0.052975458333094139,
       "source" : "macOS Samantha (synthetic)"
     },
     {
@@ -22,7 +22,7 @@
       "expected" : "What is an Oxford comma question mark",
       "file" : "Audio\/dictation-3.wav",
       "raw" : "What is an Oxford comma question mark?",
-      "seconds" : 0.049079999997047707,
+      "seconds" : 0.040516291664971504,
       "source" : "macOS Samantha (synthetic)"
     },
     {
@@ -30,7 +30,7 @@
       "expected" : "Please keep the invoice on file",
       "file" : "Audio\/dictation-4.wav",
       "raw" : "Please keep the invoice on file.",
-      "seconds" : 0.040727041669015307,
+      "seconds" : 0.040104458334099036,
       "source" : "macOS Samantha (synthetic)"
     },
     {
@@ -38,7 +38,7 @@
       "expected" : "Send the report to Priya on Friday",
       "file" : "Audio\/dictation-5.wav",
       "raw" : "Sent a report to Priya on Friday.",
-      "seconds" : 0.041316833332530223,
+      "seconds" : 0.042086458332050825,
       "source" : "macOS Samantha (synthetic)"
     },
     {
@@ -46,7 +46,7 @@
       "expected" : "HE HOPED THERE WOULD BE STEW FOR DINNER TURNIPS AND CARROTS AND BRUISED POTATOES AND FAT MUTTON PIECES TO BE LADLED OUT IN THICK PEPPERED FLOUR FATTENED SAUCE",
       "file" : "Audio\/1089-134686-0000.wav",
       "raw" : "He hoped there would be stew for dinner, turnips and carrots and bruised potatoes, and fat mutton pieces to be ladled out in thick, peppered, flour fattened sauce.",
-      "seconds" : 0.069983999997930368,
+      "seconds" : 0.066402624997863313,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -54,7 +54,7 @@
       "expected" : "SINCE THE PERIOD OF OUR TALE THE ACTIVE SPIRIT OF THE COUNTRY HAS SURROUNDED IT WITH A BELT OF RICH AND THRIVING SETTLEMENTS THOUGH NONE BUT THE HUNTER OR THE SAVAGE IS EVER KNOWN EVEN NOW TO PENETRATE ITS WILD RECESSES",
       "file" : "Audio\/1320-122612-0000.wav",
       "raw" : "Since the period of our tale, the active spirit of the country has surrounded it with a belt of rich and thriving settlements, though none but the hunter or the savage is ever known even now to penetrate its wild recesses.",
-      "seconds" : 0.080408083333168179,
+      "seconds" : 0.080933916666253936,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -62,7 +62,7 @@
       "expected" : "HERE SHE WOULD STAY COMFORTED AND SOOTHED AMONG THE LOVELY PLANTS AND RICH EXOTICS REJOICING THE HEART OF OLD TURNER THE GARDENER WHO SINCE POLLY'S FIRST RAPTUROUS ENTRANCE HAD TAKEN HER INTO HIS GOOD GRACES FOR ALL TIME",
       "file" : "Audio\/237-126133-0000.wav",
       "raw" : "Here she would stay, comforted and soothed among the lovely plants and rich exotics, rejoicing the heart of old Turner the gardener, who since Polly's first rapturous entrance, had taken her into his good graces for all time.",
-      "seconds" : 0.07499308333353838,
+      "seconds" : 0.077811625000322238,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -70,7 +70,7 @@
       "expected" : "AND OFTEN HAS MY MOTHER SAID WHILE ON HER LAP I LAID MY HEAD SHE FEARED FOR TIME I WAS NOT MADE BUT FOR ETERNITY",
       "file" : "Audio\/3575-170457-0000.wav",
       "raw" : "And often has my mother said, While on her lap I laid my head, She feared for time I was not made, but for eternity.",
-      "seconds" : 0.055046666664566146,
+      "seconds" : 0.055384416667948244,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -78,7 +78,7 @@
       "expected" : "YOU'LL NEVER DIG IT OUT OF THE ASTOR LIBRARY",
       "file" : "Audio\/4970-29093-0000.wav",
       "raw" : "You'll never dig it out of the Astor Library.",
-      "seconds" : 0.042355249999673106,
+      "seconds" : 0.042148208332946524,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -86,7 +86,7 @@
       "expected" : "YOU KNOW CAPTAIN LAKE",
       "file" : "Audio\/5683-32865-0000.wav",
       "raw" : "You know Captain Lake?",
-      "seconds" : 0.03696716666672728,
+      "seconds" : 0.036769416667084442,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -94,7 +94,7 @@
       "expected" : "THE THREE MODES OF MANAGEMENT",
       "file" : "Audio\/7021-79730-0000.wav",
       "raw" : "The Three Modes of Management.",
-      "seconds" : 0.038840249999338994,
+      "seconds" : 0.038988458334642928,
       "source" : "LibriSpeech test-clean (human)"
     },
     {
@@ -102,7 +102,7 @@
       "expected" : "THE ANALYSIS OF KNOWLEDGE WILL OCCUPY US UNTIL THE END OF THE THIRTEENTH LECTURE AND IS THE MOST DIFFICULT PART OF OUR WHOLE ENTERPRISE",
       "file" : "Audio\/8230-279154-0000.wav",
       "raw" : "The analysis of knowledge will occupy us until the end of the thirteenth lecture, and is the most difficult part of our whole enterprise",
-      "seconds" : 0.055970124998566462,
+      "seconds" : 0.057204916669434169,
       "source" : "LibriSpeech test-clean (human)"
     }
   ]

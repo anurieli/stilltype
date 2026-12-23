@@ -47,15 +47,22 @@ final class Editor:NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptM
         if let obj = message.body as? [String:String], let value = obj["second"] { saveSecond(value) }
     }
     func persist(_ value:String) {
+        if previous == nil && NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid() {
+            pendingInitialValue = value
+            return
+        }
+        pendingInitialValue = nil
         guard previous != value else { return }; previous = value
         try? value.write(to:directory.appendingPathComponent("editor.txt"),atomically:true,encoding:.utf8)
     }
+    var pendingInitialValue:String?
     var lastSecond:String?
     func saveSecond(_ value:String) {
         guard lastSecond != value else { return }; lastSecond = value
         try? value.write(to:directory.appendingPathComponent("second.txt"),atomically:true,encoding:.utf8)
     }
     func tick() {
+        if let pendingInitialValue { persist(pendingInitialValue) }
         if !switched && FileManager.default.fileExists(atPath:directory.appendingPathComponent("switch-field").path) {
             switched = true
             let ready = { try? Data().write(to:self.directory.appendingPathComponent("second.ready")) }

@@ -1,6 +1,10 @@
 {
-  "completed": false,
-  "reason": "The test editor lost focus during release the recording chord and insert.",
-  "release": "1.3",
-  "earlier_run": "Release 1.0 recognized the known phrase through the physical microphone and used clipboard fallback."
+  "clipboard_preserved": true,
+  "completed": true,
+  "input": "Physical USB microphone",
+  "paste_back_into_second_selection": true,
+  "route": "System speaker → physical default input → running Stilltype GUI → external NSTextView",
+  "seconds_from_finish_chord_to_observation": 0.44562683333060704,
+  "text_in_test_editor": "Draft Hello, John.",
+  "release": "1.6"
 }

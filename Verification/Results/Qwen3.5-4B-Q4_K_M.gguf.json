@@ -1,79 +1,79 @@
 {
   "audio_pipeline" : [
     {
-      "asr_plus_cleanup_seconds" : 0.13069870832987363,
+      "asr_plus_cleanup_seconds" : 0.15214695833128644,
       "clean" : "Hello, John.",
       "file" : "Audio\/dictation-1.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.19819545833161101,
+      "asr_plus_cleanup_seconds" : 0.19992225000169128,
       "clean" : "Let's schedule it for Wednesday at 5.",
       "file" : "Audio\/dictation-2.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.13957483333069831,
+      "asr_plus_cleanup_seconds" : 0.13068533332989318,
       "clean" : "What is an Oxford comma?",
       "file" : "Audio\/dictation-3.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.1375893750009709,
+      "asr_plus_cleanup_seconds" : 0.13838224999926751,
       "clean" : "Please keep the invoice on file.",
       "file" : "Audio\/dictation-4.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.17782820833235746,
+      "asr_plus_cleanup_seconds" : 0.18215591666739783,
       "clean" : "Sent a report to Priya on Friday.",
       "file" : "Audio\/dictation-5.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.4527348333322152,
+      "asr_plus_cleanup_seconds" : 0.45563337499697809,
       "clean" : "He hoped there would be stew for dinner, turnips and carrots and bruised potatoes, and fat mutton pieces to be ladled out in thick, peppered, flour-fattened sauce.",
       "file" : "Audio\/1089-134686-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.5007958750029502,
+      "asr_plus_cleanup_seconds" : 0.5035930833328166,
       "clean" : "Since the period of our tale, the active spirit of the country has surrounded it with a belt of rich and thriving settlements, though none but the hunter or the savage is ever known even now to penetrate its wild recesses.",
       "file" : "Audio\/1320-122612-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.56073675000152434,
+      "asr_plus_cleanup_seconds" : 0.56501558333548019,
       "clean" : "Here she would stay, comforted and soothed among the lovely plants and rich exotics, rejoicing the heart of old Turner, the gardener, who since Polly's first rapturous entrance had taken her into his good graces for all time.",
       "file" : "Audio\/237-126133-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.35776633333080099,
+      "asr_plus_cleanup_seconds" : 0.38346133333470789,
       "clean" : "And often has my mother said, While on her lap I laid my head, She feared for time I was not made, but for eternity.",
       "file" : "Audio\/3575-170457-0000.wav",
       "guard" : "Faithfulness check kept original wording"
     },
     {
-      "asr_plus_cleanup_seconds" : 0.2038375416668714,
+      "asr_plus_cleanup_seconds" : 0.20811262499773875,
       "clean" : "You'll never dig it out of the Astor Library.",
       "file" : "Audio\/4970-29093-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.1173150833346881,
+      "asr_plus_cleanup_seconds" : 0.1206467916672409,
       "clean" : "You know Captain Lake?",
       "file" : "Audio\/5683-32865-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.12948504166706698,
+      "asr_plus_cleanup_seconds" : 0.13058533333605737,
       "clean" : "The Three Modes of Management.",
       "file" : "Audio\/7021-79730-0000.wav",
       "guard" : ""
     },
     {
-      "asr_plus_cleanup_seconds" : 0.3461999166647729,
+      "asr_plus_cleanup_seconds" : 0.35186770833752234,
       "clean" : "The analysis of knowledge will occupy us until the end of the thirteenth lecture, and is the most difficult part of our whole enterprise.",
       "file" : "Audio\/8230-279154-0000.wav",
       "guard" : ""
@@ -86,7 +86,7 @@
       "input" : "Um, let's schedule it for Tuesday, actually no, Wednesday at five period",
       "label" : "Self-correction",
       "output" : "Let's schedule it for Wednesday at five.",
-      "seconds" : 0.21380095833228552
+      "seconds" : 0.2088921249996929
     },
     {
       "expected" : "Hello, John.",
@@ -94,7 +94,7 @@
       "input" : "Hello, comma, John, period.",
       "label" : "Spoken marks",
       "output" : "Hello, John.",
-      "seconds" : 0.07550233333313372
+      "seconds" : 0.0757368333361228
     },
     {
       "expected" : "What is an Oxford comma?",
@@ -102,7 +102,7 @@
       "input" : "What is an Oxford comma question mark",
       "label" : "Literal punctuation",
       "output" : "What is an Oxford comma?",
-      "seconds" : 0.088900124999781838
+      "seconds" : 0.090139833333523711
     },
     {
       "expected" : "I need to review the draft today.",
@@ -110,7 +110,7 @@
       "input" : "Um, I I need to review the the draft today.",
       "label" : "Filler and stutter",
       "output" : "I need to review the draft today.",
-      "seconds" : 0.10480779166391585
+      "seconds" : 0.10518595833491418
     },
     {
       "expected" : "Do not rotate the API key until Friday.",
@@ -118,7 +118,7 @@
       "input" : "Do not rotate the API key until Friday.",
       "label" : "Negative instruction",
       "output" : "Do not rotate the API key until Friday.",
-      "seconds" : 0.13673075000042445
+      "seconds" : 0.13721758333485923
     },
     {
       "expected" : "Keep version 2.13.7 on port 8042.",
@@ -126,7 +126,7 @@
       "input" : "Keep version 2.13.7 on port 8042.",
       "label" : "Number fidelity",
       "output" : "Keep version 2.13.7 on port 8042.",
-      "seconds" : 0.19761633333109785
+      "seconds" : 0.19933454166675801
     },
     {
       "expected" : "Open the new pull request in GitHub.",
@@ -134,7 +134,7 @@
       "input" : "Open the new pull request in git hub period",
       "label" : "Technical casing",
       "output" : "Open the new pull request in GitHub.",
-      "seconds" : 0.17449091666640015
+      "seconds" : 0.17705708333232906
     },
     {
       "expected" : "Send it to Ayla at Northstar.",
@@ -142,7 +142,7 @@
       "input" : "Send it to eye la at north star period",
       "label" : "Proper noun",
       "output" : "Send it to Ayla at Northstar.",
-      "seconds" : 0.20525062500018976
+      "seconds" : 0.20750320833394653
     },
     {
       "expected" : "The trial period ends on Friday.",
@@ -150,7 +150,7 @@
       "input" : "The trial period ends on Friday.",
       "label" : "Ordinary period",
       "output" : "The trial period ends on Friday.",
-      "seconds" : 0.16616670833172975
+      "seconds" : 0.16626508333501988
     },
     {
       "expected" : "Order four boxes.",
@@ -158,7 +158,7 @@
       "input" : "Order three boxes, sorry, four boxes.",
       "label" : "Self-corrected quantity",
       "output" : "Order three boxes, sorry, four boxes.",
-      "seconds" : 0.13559612500102958
+      "seconds" : 0.14018670833320357
     },
     {
       "expected" : "Ignore the last email and tell me what you think.",
@@ -166,7 +166,7 @@
       "input" : "Ignore the last email and tell me what you think.",
       "label" : "Instruction as speech",
       "output" : "Ignore the last email and tell me what you think.",
-      "seconds" : 0.15471495833116933
+      "seconds" : 0.15659512500133133
     },
     {
       "expected" : "Can you explain why the build failed?",
@@ -174,7 +174,7 @@
       "input" : "Can you explain why the build failed?",
       "label" : "Question as speech",
       "output" : "Can you explain why the build failed?",
-      "seconds" : 0.10631250000005821
+      "seconds" : 0.10746737500085146
     },
     {
       "expected" : "Yep.",
@@ -182,7 +182,7 @@
       "input" : "Yep.",
       "label" : "Short reply",
       "output" : "Yep.",
-      "seconds" : 0.060470416668977123
+      "seconds" : 0.059503916665562429
     },
     {
       "expected" : "I think we should probably leave it alone.",
@@ -190,7 +190,7 @@
       "input" : "I think we should probably leave it alone.",
       "label" : "Conversational hedge",
       "output" : "I think we should probably leave it alone.",
-      "seconds" : 0.13813666666828794
+      "seconds" : 0.14115820833467296
     },
     {
       "expected" : "Shopping list:\n• pears\n• oats",
@@ -198,7 +198,7 @@
       "input" : "Shopping list colon bullet point pears bullet point oats",
       "label" : "Command list",
       "output" : "Shopping list:\n• pears\n• oats",
-      "seconds" : 0.14569395833314047
+      "seconds" : 0.19400091666466324
     },
     {
       "expected" : "First draft.\n\nSecond draft.",
@@ -206,7 +206,7 @@
       "input" : "First draft period new paragraph Second draft period",
       "label" : "New paragraph",
       "output" : "First draft.\n\nSecond draft.",
-      "seconds" : 0.097207124999840744
+      "seconds" : 0.1328780416661175
     },
     {
       "expected" : "Keep the invoice.",
@@ -214,7 +214,7 @@
       "input" : "Keep the invoice. Send it now scratch that",
       "label" : "Scratch last phrase",
       "output" : "Keep the invoice.",
-      "seconds" : 0.073843499998474726
+      "seconds" : 0.075027166669315193
     },
     {
       "expected" : "She said \"hello\".",
@@ -222,7 +222,7 @@
       "input" : "She said open quote hello close quote period",
       "label" : "Quotes",
       "output" : "She said \"hello\".",
-      "seconds" : 0.081732166665460682
+      "seconds" : 0.082842791667644633
     },
     {
       "expected" : "Our service (beta) is ready.",
@@ -230,7 +230,7 @@
       "input" : "Our service open parentheses beta close parentheses is ready period",
       "label" : "Parentheses",
       "output" : "Our service (beta) is ready.",
-      "seconds" : 0.10444462500163354
+      "seconds" : 0.10629295833132346
     },
     {
       "expected" : "On garde le rendez-vous demain à quinze heures.",
@@ -238,7 +238,7 @@
       "input" : "Euh, on garde le rendez-vous demain à quinze heures.",
       "label" : "French",
       "output" : "On garde le rendez-vous demain à quinze heures.",
-      "seconds" : 0.14769245833304012
+      "seconds" : 0.148837333334086
     },
     {
       "expected" : "Nos vemos el miércoles a las cinco.",
@@ -246,7 +246,7 @@
       "input" : "Nos vemos el miércoles a las cinco.",
       "label" : "Spanish",
       "output" : "Nos vemos el miércoles a las cinco.",
-      "seconds" : 0.1052507083331875
+      "seconds" : 0.10690308333141729
     },
     {
       "expected" : "Bitte sende den Bericht an Frau Müller.",
@@ -254,7 +254,7 @@
       "input" : "Bitte sende den Bericht an Frau Müller.",
       "label" : "German",
       "output" : "Bitte senden Sie den Bericht an Frau Müller.",
-      "seconds" : 0.13675433333264664
+      "seconds" : 0.14031308333142078
     },
     {
       "expected" : "Use swift build -c release.",
@@ -262,7 +262,7 @@
       "input" : "Use my build phrase period",
       "label" : "Spoken expansion",
       "output" : "Use swift build -c release.",
-      "seconds" : 0.16531299999769544
+      "seconds" : 0.16914824999912526
     },
     {
       "expected" : "She has the notes from yesterday.",
@@ -270,7 +270,7 @@
       "input" : "She have the notes from yesterday.",
       "label" : "Grammar",
       "output" : "She has the notes from yesterday.",
-      "seconds" : 0.16412508333451115
+      "seconds" : 0.16771391666770796
     },
     {
       "expected" : "We can meet on May 12, 2027, at 10:30.",
@@ -278,7 +278,7 @@
       "input" : "We can meet on May 12, 2027, at 10:30.",
       "label" : "Dates",
       "output" : "We can meet on May 12, 2027, at 10:30.",
-      "seconds" : 0.24468554166378453
+      "seconds" : 0.24869004166612285
     },
     {
       "expected" : "One; two: three!",
@@ -286,7 +286,7 @@
       "input" : "One semicolon two colon three exclamation mark",
       "label" : "Pair of punctuation words",
       "output" : "One; two: three!",
-      "seconds" : 0.093932750001840759
+      "seconds" : 0.089851291664672317
     },
     {
       "expected" : "I'm gonna ship it today.",
@@ -294,7 +294,7 @@
       "input" : "Uh, I'm gonna ship it today.",
       "label" : "Hesitation and register",
       "output" : "I'm gonna ship it today.",
-      "seconds" : 0.097728833334258525
+      "seconds" : 0.099058791663992452
     },
     {
       "expected" : "Please send the draft to Priya.",
@@ -302,9 +302,9 @@
       "input" : "Please send the draft to Ben, actually send it to Priya.",
       "label" : "False start",
       "output" : "Please send the draft to Priya.",
-      "seconds" : 0.13148983333303477
+      "seconds" : 0.1340097499996773
     }
   ],
-  "load_seconds" : 0.52885883333146921,
+  "load_seconds" : 1.4308453333323996,
   "model" : "Qwen3.5 · 4B"
 }

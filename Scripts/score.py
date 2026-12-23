@@ -68,7 +68,11 @@ if (folder/"external-fields.json").exists():
     s += ["",f'The authorized integration runner verified caret insertion and selection replacement through the production delivery code in {passed}. It also verified that Paste Back edits the newly focused field. [External field results](Verification/Results/external-fields.json)']
 if (folder/"acoustic.json").exists():
     d=load("acoustic.json")
-    status=("The running GUI received the physical microphone signal and inserted the expected phrase." if d.get("completed") else d.get("reason","Pending."))
+    status=("The installed GUI received the physical microphone signal, inserted the expected phrase in an external editor, and passed the global Paste Back check in a second selected field." if d.get("completed") else d.get("reason","Pending."))
     s += ["", status+" [Physical microphone check](Verification/Results/acoustic.json)"]
+if (folder/"quotes.json").exists() and (folder/"newline.json").exists():
+    quote, newline = load("quotes.json"), load("newline.json")
+    if newline["clean"] == "\n":
+        s += ["", f'The packaged app inserted a single newline from the spoken command “New line.” A separate spoken-quotation clip produced **{quote["clean"]}**. Both crossed the recording, recognition, cleanup and native insertion path with outbound TCP and UDP denied. [Newline run](Verification/Results/newline.json) · [Quotation run](Verification/Results/quotes.json)']
 (base/"BENCHMARK.md").write_text("\n".join(s)+"\n")
 

@@ -1,5 +1,5 @@
 {
-  "release": "1.5",
+  "release": "1.6",
   "test": "closedStudioHoldLockPreviewAndTimeout",
   "source": "Muted recorded phrase routed into the shared production input tap",
   "studio_window_closed": true,

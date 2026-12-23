@@ -1,5 +1,6 @@
 {
   "completed": false,
-  "reason": "Desktop test timed out during hold. Phase idle.  ",
-  "release": "1.4"
+  "reason": "The test editor is no longer focused.",
+  "release": "1.6",
+  "scope": "Additional muted global-shortcut stress run. The independent physical-microphone and global-shortcut run is recorded in acoustic.json."
 }
