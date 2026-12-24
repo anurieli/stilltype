@@ -14,12 +14,12 @@ import SwiftUI
     let menu = NSMenu()
     menu.autoenablesItems = false
     for (name, action, key) in [
-      ("Open Stilltype", #selector(openStudio), ""),
+      ("Open OpenSpeech", #selector(openStudio), ""),
       ("Start / finish dictation", #selector(toggle), ""),
       ("Paste Back", #selector(recall), ""),
       ("Settings…", #selector(settings), ""),
       ("Undo Last Paste", #selector(undoLastPaste), ""),
-      ("Quit Stilltype", #selector(quit), "q"),
+      ("Quit OpenSpeech", #selector(quit), "q"),
     ] {
       let entry = NSMenuItem(title: name, action: action, keyEquivalent: key)
       entry.target = self
@@ -42,7 +42,7 @@ import SwiftUI
     NSApp.setActivationPolicy(.accessory)
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.image = NSImage(
-      systemSymbolName: "waveform", accessibilityDescription: "Stilltype")
+      systemSymbolName: "waveform", accessibilityDescription: "OpenSpeech")
     let menu = makeStatusMenu()
     item.menu = menu
     let mainMenu = NSMenu()
@@ -68,12 +68,12 @@ import SwiftUI
       contentRect: NSRect(x: 0, y: 0, width: 930, height: 650),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
     )
-    window.title = "Stilltype"
+    window.title = "OpenSpeech"
     window.isReleasedWhenClosed = false
     window.delegate = self
     window.contentView = NSHostingView(rootView: StudioView(s: studio))
     window.center()
-    window.setFrameAutosaveName("StilltypeStudio")
+    window.setFrameAutosaveName("OpenSpeechStudio")
     hud = DockPanel(
       contentRect: NSRect(x: 0, y: 0, width: 340, height: 60),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -99,7 +99,7 @@ import SwiftUI
       if self.item.isVisible != self.studio.showsMenuIcon { self.item.isVisible = self.studio.showsMenuIcon }
       self.item.button?.image = NSImage(
         systemSymbolName: self.studio.phase == .recording ? "waveform.circle.fill" : "waveform",
-        accessibilityDescription: "Stilltype")
+        accessibilityDescription: "OpenSpeech")
       self.item.menu?.item(at: 2)?.isEnabled = !self.studio.library.entries.isEmpty
       if let undo = self.item.menu?.item(withTitle: "Undo Last Paste") {
         undo.isHidden = self.studio.remaining == 0
@@ -216,7 +216,7 @@ import SwiftUI
     return .terminateLater
   }
 }
-@main struct StilltypeMain {
+@main struct OpenSpeechMain {
   @MainActor static func main() async {
     let args = Array(CommandLine.arguments.dropFirst())
     if args.first == "--verify-desktop" {

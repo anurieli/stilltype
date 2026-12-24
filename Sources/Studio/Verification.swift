@@ -26,7 +26,7 @@ enum Verification {
       return
     }
     guard args.count == 5 else {
-      throw Issue("Usage: Stilltype --benchmark RESOURCES RUNTIME FIXTURES RESULTS")
+      throw Issue("Usage: OpenSpeech --benchmark RESOURCES RUNTIME FIXTURES RESULTS")
     }
     let base = URL(fileURLWithPath: args[1])
     let runtime = URL(fileURLWithPath: args[2])

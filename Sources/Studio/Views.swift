@@ -57,7 +57,7 @@ struct StudioView: View {
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 9) {
           BrandMark()
-          Text("Stilltype").font(.system(size: 24, weight: .medium, design: .serif))
+          Text("OpenSpeech").font(.system(size: 24, weight: .medium, design: .serif))
         }.padding(.bottom, 38)
         ForEach(Page.allCases, id: \.self) { page in
           Button {
@@ -125,7 +125,7 @@ struct StudioView: View {
   }
   private func export() {
     let p = NSSavePanel()
-    p.nameFieldStringValue = "Stilltype-approved.jsonl"
+    p.nameFieldStringValue = "OpenSpeech-approved.jsonl"
     if p.runModal() == .OK, let url = p.url {
       do { try Training.jsonl(s.library.entries).write(to: url, options: .atomic) } catch {
         s.message = error.localizedDescription

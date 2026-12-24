@@ -120,7 +120,7 @@ struct Indicator: View {
           }.frame(width: 48, height: 12).background(night.opacity(0.9), in: Capsule()).overlay(
             Capsule().stroke(.white.opacity(0.17), lineWidth: 0.75))
         }.buttonStyle(.plain).help("Start hands-free dictation").accessibilityLabel(
-          "Start Stilltype dictation")
+          "Start OpenSpeech dictation")
       } else {
         HStack(spacing: 9) {
           if s.phase == .recording || s.phase == .paused {
@@ -162,7 +162,7 @@ struct Indicator: View {
     }.contextMenu {
       if s.remaining > 0 { Button("Undo Last Paste") { s.undo() } }
       Button("Settings…") { s.openFromWidget(.settings) }
-      Button("Quit Stilltype") { NSApp.terminate(nil) }
+      Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity)
   }

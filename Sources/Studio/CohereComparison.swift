@@ -5,7 +5,7 @@ enum CohereComparison {
   static func run(_ args: [String]) async throws {
     guard args.count == 5, ["Cohere2", "CohereNano"].contains(args[1]) else {
       throw Issue(
-        "Usage: Stilltype --compare-speech Cohere2|CohereNano MODEL_FOLDER FIXTURES REPORT")
+        "Usage: OpenSpeech --compare-speech Cohere2|CohereNano MODEL_FOLDER FIXTURES REPORT")
     }
     let folder = URL(fileURLWithPath: args[2])
     let fixtures = URL(fileURLWithPath: args[3])

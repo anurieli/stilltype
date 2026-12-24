@@ -15,7 +15,7 @@ final class Editor:NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptM
         let edit = NSMenu(title:"Edit")
         edit.addItem(withTitle:"Paste",action:NSSelectorFromString("paste:"),keyEquivalent:"v")
         main.addItem(editItem); main.setSubmenu(edit,for:editItem); NSApp.mainMenu = main
-        window.title = "Stilltype acceptance test"
+        window.title = "OpenSpeech acceptance test"
         if isWeb {
             let configuration = WKWebViewConfiguration()
             configuration.userContentController.add(self,name:"field")

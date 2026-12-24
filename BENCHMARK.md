@@ -1,4 +1,4 @@
-# Stilltype quality and latency
+# OpenSpeech quality and latency
 
 Measured on the Mac Studio M3 Ultra with 96 GB unified memory, running macOS 27.2.1. Results use the release executable and locally stored weights. Individual inputs, references, outputs, guard decisions, load times and timings are in [Verification/Results](Verification/Results).
 

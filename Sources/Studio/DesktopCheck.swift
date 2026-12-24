@@ -12,10 +12,10 @@ import DictationCore
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     guard AXIsProcessTrusted() else {
-      throw Issue("Grant Stilltype Accessibility before running the external-editor test.")
+      throw Issue("Grant OpenSpeech Accessibility before running the external-editor test.")
     }
     let base = Files.fm.temporaryDirectory.appendingPathComponent(
-      "Stilltype-desktop-" + UUID().uuidString)
+      "OpenSpeech-desktop-" + UUID().uuidString)
     let s = Studio(root: base)
     defer { try? Files.fm.removeItem(at: base) }
     let editor = Process()
@@ -23,7 +23,7 @@ import DictationCore
     editor.arguments = [base.path] + Array(args.dropFirst(4))
     try Files.dir(base)
     defer { if editor.isRunning { editor.terminate() } }
-    s.clipboard = Clipboard(NSPasteboard(name: .init("Stilltype-desktop-" + UUID().uuidString)))
+    s.clipboard = Clipboard(NSPasteboard(name: .init("OpenSpeech-desktop-" + UUID().uuidString)))
     let delegate = AppDelegate(studio: s)
     app.delegate = delegate
     app.finishLaunching()
