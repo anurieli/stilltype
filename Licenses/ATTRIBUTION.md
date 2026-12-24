@@ -1,6 +1,6 @@
-# Stilltype components
+# OpenSpeech components
 
-Stilltype uses the FluidAudio Swift SDK, revision 7e73ea3099706a21cf06e478c4440d1e9cdd0830. FluidAudio is distributed under Apache License 2.0. Its upstream component notices accompany this file. [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/7e73ea3099706a21cf06e478c4440d1e9cdd0830)
+OpenSpeech uses the FluidAudio Swift SDK, revision 7e73ea3099706a21cf06e478c4440d1e9cdd0830. FluidAudio is distributed under Apache License 2.0. Its upstream component notices accompany this file. [FluidAudio](https://github.com/FluidInference/FluidAudio/tree/7e73ea3099706a21cf06e478c4440d1e9cdd0830)
 
 The embedded inference executable and dynamic libraries are from the macOS arm64 release of llama.cpp b13642. The MIT license accompanies this file. [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13642)
 

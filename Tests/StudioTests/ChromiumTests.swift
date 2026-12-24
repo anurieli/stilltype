@@ -8,16 +8,16 @@ extension DesktopTests {
   @MainActor struct ChromiumTests {
     @Test(
       .enabled(
-        if: ProcessInfo.processInfo.environment["STILLTYPE_TEST_CHROME"] == "1"
+        if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_CHROME"] == "1"
           && AXIsProcessTrusted()))
     func pasteBackReplacesASelectionInChrome() async throws {
       _ = NSApplication.shared
       let folder = Files.fm.temporaryDirectory.appendingPathComponent(
-        "Stilltype-chrome-test-" + UUID().uuidString)
+        "OpenSpeech-chrome-test-" + UUID().uuidString)
       try Files.dir(folder)
       let document = folder.appendingPathComponent("input.html")
       try """
-      <meta charset="utf-8"><title>Stilltype input test</title><label>Dictation target <textarea autofocus>Start replace-me end</textarea></label>
+      <meta charset="utf-8"><title>OpenSpeech input test</title><label>Dictation target <textarea autofocus>Start replace-me end</textarea></label>
       <script>const field=document.querySelector('textarea'); function place(){if(field.value==="Start replace-me end"){field.focus();field.setSelectionRange(6,16)}};place();window.addEventListener("focus",place,{once:true});field.oninput=()=>document.title='Received '+field.value;</script>
       """.write(to: document, atomically: true, encoding: .utf8)
       let configuration = NSWorkspace.OpenConfiguration()
@@ -42,7 +42,7 @@ extension DesktopTests {
               "Chrome fixture running", !p.isTerminated, "front",
               NSWorkspace.shared.frontmostApplication?.processIdentifier == p.processIdentifier)
             throw NSError(
-              domain: "Stilltype.Chrome", code: 1, userInfo: [NSLocalizedDescriptionKey: goal])
+              domain: "OpenSpeech.Chrome", code: 1, userInfo: [NSLocalizedDescriptionKey: goal])
           }
           try await Task.sleep(nanoseconds: 70_000_000)
         }
@@ -60,7 +60,7 @@ extension DesktopTests {
         return field?.read() == FieldState("Start replace-me end", NSRange(location: 6, length: 10))
       }
       let model = Studio(root: folder)
-      let board = NSPasteboard(name: .init("Stilltype-chrome-" + UUID().uuidString))
+      let board = NSPasteboard(name: .init("OpenSpeech-chrome-" + UUID().uuidString))
       defer { board.releaseGlobally() }
       model.clipboard = Clipboard(board)
       model.library.entries = [
@@ -77,7 +77,7 @@ extension DesktopTests {
         return AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
           == .success && (title as? String ?? "").contains("Received Start Ayla ✓ end")
       }
-      guard active() else { throw NSError(domain: "Stilltype.Chrome.FocusChanged", code: 2) }
+      guard active() else { throw NSError(domain: "OpenSpeech.Chrome.FocusChanged", code: 2) }
       let beforeUndo = field?.read()?.range
       let undoWasAvailable = model.remaining > 0
       model.undo()

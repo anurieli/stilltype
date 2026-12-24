@@ -20,11 +20,11 @@ private final class PracticeField: FieldAccess {
 enum WorkflowCheck {
   @MainActor static func run(_ args: [String]) async throws {
     guard args.count == 5 else {
-      throw Issue("Usage: Stilltype --verify-workflow RESOURCES RUNTIME WAV REPORT")
+      throw Issue("Usage: OpenSpeech --verify-workflow RESOURCES RUNTIME WAV REPORT")
     }
     _ = NSApplication.shared
     let root = Files.fm.temporaryDirectory.appendingPathComponent(
-      "Stilltype-test-" + UUID().uuidString)
+      "OpenSpeech-test-" + UUID().uuidString)
     defer { try? Files.fm.removeItem(at: root) }
     let base = URL(fileURLWithPath: args[1])
     let url = URL(fileURLWithPath: args[3])
@@ -32,7 +32,7 @@ enum WorkflowCheck {
     let field = PracticeField()
     field.text.string = "Draft "
     _ = field.select(NSRange(location: 6, length: 0))
-    let pb = NSPasteboard(name: .init("Stilltype-private-test-" + UUID().uuidString))
+    let pb = NSPasteboard(name: .init("OpenSpeech-private-test-" + UUID().uuidString))
     defer { pb.releaseGlobally() }
     _ = Clipboard(pb).put("Previous clipboard")
     s.clipboard = Clipboard(pb)

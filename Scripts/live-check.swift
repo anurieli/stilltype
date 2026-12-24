@@ -12,13 +12,13 @@ func run() throws {
     let args = CommandLine.arguments
     guard args.count == 4 else { throw CheckError(reason:"Usage: live-check EDITOR_EXECUTABLE TEST_WAV REPORT") }
     guard CGPreflightPostEventAccess() else { throw CheckError(reason:"The test driver needs event posting access.") }
-    guard NSRunningApplication.runningApplications(withBundleIdentifier:"local.stilltype.studio").count == 1 else { throw CheckError(reason:"Open one Stilltype window before running the check.") }
+    guard NSRunningApplication.runningApplications(withBundleIdentifier:"local.stilltype.studio").count == 1 else { throw CheckError(reason:"Open one OpenSpeech window before running the check.") }
     let fm = FileManager.default
-    let support = fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Stilltype")
+    let support = fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("OpenSpeech")
     let temp = support.appendingPathComponent("Temporary")
     func takes() -> [URL] { ((try? fm.contentsOfDirectory(at:temp,includingPropertiesForKeys:nil)) ?? []).filter { $0.pathExtension == "wav" } }
     guard takes().isEmpty else { throw CheckError(reason:"A recording is already in progress.") }
-    let directory = fm.temporaryDirectory.appendingPathComponent("Stilltype-acoustic-"+UUID().uuidString)
+    let directory = fm.temporaryDirectory.appendingPathComponent("OpenSpeech-acoustic-"+UUID().uuidString)
     try fm.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
     defer { try? fm.removeItem(at:directory) }
     let url = URL(fileURLWithPath:args[1])
@@ -122,7 +122,7 @@ func run() throws {
         let second = try? String(contentsOf: directory.appendingPathComponent("second.txt"), encoding: .utf8)
         return second == "Start " + insertion + " end"
     }
-    let report:[String:Any] = ["completed":true,"route":"System speaker → physical default input → running Stilltype GUI → external NSTextView","input":AVCaptureDevice.default(for:.audio)?.localizedName ?? "System default","text_in_test_editor":actual,"seconds_from_finish_chord_to_observation":observedFinish,"paste_back_into_second_selection":true,"clipboard_preserved":true]
+    let report:[String:Any] = ["completed":true,"route":"System speaker → physical default input → running OpenSpeech GUI → external NSTextView","input":AVCaptureDevice.default(for:.audio)?.localizedName ?? "System default","text_in_test_editor":actual,"seconds_from_finish_chord_to_observation":observedFinish,"paste_back_into_second_selection":true,"clipboard_preserved":true]
     try JSONSerialization.data(withJSONObject:report,options:[.prettyPrinted,.sortedKeys]).write(to:URL(fileURLWithPath:args[3]))
 }
 do { try run() } catch {

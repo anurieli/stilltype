@@ -5,7 +5,7 @@ import Testing
 
 @MainActor struct LocalDataTests {
   @Test func independentDeletionStorageFeedbackAndOldPreferences() throws {
-    let root = Files.fm.temporaryDirectory.appendingPathComponent("Stilltype-data-test-" + UUID().uuidString)
+    let root = Files.fm.temporaryDirectory.appendingPathComponent("OpenSpeech-data-test-" + UUID().uuidString)
     defer { try? Files.fm.removeItem(at: root) }
     try Files.dir(root.appendingPathComponent("Recordings"))
     let s = Studio(root: root)
@@ -47,7 +47,7 @@ import Testing
   }
 
   @Test func diagnosticsAreBoundedAndClearable() throws {
-    let root = Files.fm.temporaryDirectory.appendingPathComponent("Stilltype-log-test-" + UUID().uuidString)
+    let root = Files.fm.temporaryDirectory.appendingPathComponent("OpenSpeech-log-test-" + UUID().uuidString)
     defer { try? Files.fm.removeItem(at: root) }
     let log = LocalDiagnostics(root: root, capacity: 420)
     for _ in 0..<40 { log.append(DiagnosticLine(event: .transcribed, session: UUID(), milliseconds: 72)) }

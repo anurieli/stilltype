@@ -8,7 +8,7 @@ p.add_argument("--identity",default="-")
 a = p.parse_args()
 base = pathlib.Path(__file__).resolve().parents[1]
 cache, dest = a.cache.resolve(), a.output.resolve()
-if dest.name!="Stilltype.app": p.error("Output filename must be Stilltype.app")
+if dest.name!="OpenSpeech.app": p.error("Output filename must be OpenSpeech.app")
 cache.mkdir(parents=True,exist_ok=True)
 dest.parent.mkdir(parents=True,exist_ok=True)
 def run(*args):
@@ -30,17 +30,17 @@ engine = runtime/("llama-"+tag)
 scratch = cache/"build"
 run("swift","build","-c","release","--scratch-path",scratch)
 bin_dir = pathlib.Path(subprocess.check_output(["swift","build","-c","release","--scratch-path",str(scratch),"--show-bin-path"],cwd=base,text=True).strip())
-with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".stilltype-build-") as staging:
-    app = pathlib.Path(staging)/"Stilltype.app"
+with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".openspeech-build-") as staging:
+    app = pathlib.Path(staging)/"OpenSpeech.app"
     contents = app/"Contents"
     macos, resources, helper = contents/"MacOS",contents/"Resources",contents/"Helpers/Inference"
     for path in [macos,resources,helper,resources/"Models"]: path.mkdir(parents=True,exist_ok=True)
-    shutil.copy2(bin_dir/"Stilltype",macos/"Stilltype")
+    shutil.copy2(bin_dir/"OpenSpeech",macos/"OpenSpeech")
     shutil.copytree(models/"Speech",resources/"Models/Speech")
     shutil.copy2(models/model,resources/"Models"/model)
     for name in ["Models.json","DefaultModel.txt"]: shutil.copy2(base/"Resources"/name,resources/name)
     shutil.copytree(base/"Licenses",resources/"Licenses")
-    shutil.copy2(base/"LICENSE",resources/"Licenses/Stilltype-MIT.txt")
+    shutil.copy2(base/"LICENSE",resources/"Licenses/OpenSpeech-MIT.txt")
     shutil.copy2(engine/"LICENSE",resources/"Licenses/llama.cpp.txt")
     # Install only libraries reachable from the inference executable. Preserve the
     # exact sonames referenced by Mach-O load commands; flatten release symlinks.
@@ -54,15 +54,15 @@ with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".stilltype-build-") as 
         for line in linked.splitlines()[1:]:
             dep=line.strip().split(" (")[0]
             if dep.startswith("@rpath/"): queue.append(dep.split("/")[-1])
-    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",base/"Scripts/worker.c","-o",helper/"stilltype-worker")
+    run("clang","-O2","-arch","arm64","-mmacosx-version-min=15.0",base/"Scripts/worker.c","-o",helper/"openspeech-worker")
     for binary in helper.iterdir(): run("codesign","--force","--sign",a.identity,binary)
     iconset=pathlib.Path(staging)/"Icon.iconset"
     run("swift",base/"Scripts/icon.swift",iconset)
-    run("iconutil","-c","icns",iconset,"-o",resources/"Stilltype.icns")
+    run("iconutil","-c","icns",iconset,"-o",resources/"OpenSpeech.icns")
     with (contents/"Info.plist").open("wb") as f:
-        plistlib.dump(dict(CFBundleName="Stilltype",CFBundleDisplayName="Stilltype",CFBundleExecutable="Stilltype",
+        plistlib.dump(dict(CFBundleName="OpenSpeech",CFBundleDisplayName="OpenSpeech",CFBundleExecutable="OpenSpeech",
             CFBundleIdentifier="local.stilltype.studio",CFBundleShortVersionString="1.6.6",CFBundleVersion="13",
-            CFBundlePackageType="APPL",CFBundleIconFile="Stilltype",LSMinimumSystemVersion="15.0",LSUIElement=True,
+            CFBundlePackageType="APPL",CFBundleIconFile="OpenSpeech",LSMinimumSystemVersion="15.0",LSUIElement=True,
             NSHighResolutionCapable=True,NSMicrophoneUsageDescription="Record your dictation locally while the recording indicator is visible.",
             NSInputMonitoringUsageDescription="Recognize your dictation shortcuts when you are typing in another app."),f)
     run("codesign","--force","--sign",a.identity,app)

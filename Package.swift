@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-    name: "Stilltype",
+    name: "OpenSpeech",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "Stilltype", targets: ["Studio"])],
+    products: [.executable(name: "OpenSpeech", targets: ["Studio"])],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git",
                  revision: "7e73ea3099706a21cf06e478c4440d1e9cdd0830", traits: [])

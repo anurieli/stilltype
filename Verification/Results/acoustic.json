@@ -3,7 +3,7 @@
   "completed": true,
   "input": "Physical USB microphone",
   "paste_back_into_second_selection": true,
-  "route": "System speaker → physical default input → running Stilltype GUI → external NSTextView",
+  "route": "System speaker → physical default input → running OpenSpeech GUI → external NSTextView",
   "seconds_from_finish_chord_to_observation": 0.44562683333060704,
   "text_in_test_editor": "Draft Hello, John.",
   "release": "1.6"
