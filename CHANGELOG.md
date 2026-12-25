@@ -1,9 +1,22 @@
 # Changelog
 
-## 1.6.7
+## 1.6.10
+
+- Use far less CPU while recording: about 3% of one core instead of about 117% in our release-build test on an M3 Ultra. The widget waveform looks the same but no longer redraws the whole app.
+- Redraw less while idle.
+- Average the CPU meter over a full minute from the start, so loading the models at launch does not show red.
+
+## 1.6.9
 
 - Keep recording when a Bluetooth microphone changes mode or another audio device disconnects. The app reconnects to the current microphone and continues the same take.
 - Press the dictation shortcut during the Cancelling countdown to finish and insert the take.
+
+## 1.6.8
+
+- Show memory and CPU meters at the bottom of the menu bar menu. They cover OpenSpeech and its cleanup model, and turn orange and then red when usage passes set limits.
+
+## 1.6.7
+
 - Keep Space to lock, Escape and Paste Back working while another app has Secure Input on, such as a password prompt left open in Terminal.
 - Show a five-second Cancelling countdown with a Keep this recording button before a take is discarded. It covers the red ×, Escape, microphone interruptions and failed transcriptions. Takes under two seconds are still discarded at once.
 

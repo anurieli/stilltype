@@ -40,6 +40,14 @@ enum Page: String, CaseIterable {
     }
   }
 }
+/// Microphone levels change about eleven times a second. They live outside Studio
+/// so that only the waveforms redraw while recording.
+@MainActor final class LevelMeter: ObservableObject {
+  @Published private(set) var levels = Array(repeating: 0.0, count: 20)
+  func add(_ level: Double) { levels = levels.dropFirst() + [level] }
+  func reset() { levels = Array(repeating: 0, count: 20) }
+}
+
 @MainActor final class Studio: ObservableObject {
   @Published var library = Library()
   @Published var dataRevision = 0
@@ -55,8 +63,12 @@ enum Page: String, CaseIterable {
   /// True while a cancelled take can still be kept. The take holds its phase until then.
   @Published private(set) var cancelling = false
   @Published private(set) var cancelFraction = 0.0
-  @Published var elapsed: Double = 0
-  @Published var levels = Array(repeating: 0.0, count: 20)
+  /// Views show whole seconds, so only a new second redraws them.
+  @Published private(set) var elapsedSeconds = 0
+  var elapsed: Double = 0 {
+    didSet { if Int(elapsed) != elapsedSeconds { elapsedSeconds = Int(elapsed) } }
+  }
+  let meter = LevelMeter()
   @Published var ready = false
   @Published var warming = false
   @Published var installing: String?
@@ -247,18 +259,17 @@ enum Page: String, CaseIterable {
   }
   func refreshPermissions() {
     let previous = [mic, access, keysReady]
-    mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    // This runs every 1.2 seconds. Publish only real changes, or every view redraws.
+    let hasMic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    if mic != hasMic { mic = hasMic }
     let granted = AXIsProcessTrusted()
     if granted && !access {
       AXField.prepareAccessibility(for: NSWorkspace.shared.frontmostApplication)
     }
-    access = granted
-    if access {
-      keysReady = keys.start()
-    } else {
-      keys.stop()
-      keysReady = false
-    }
+    if access != granted { access = granted }
+    var listening = false
+    if granted { listening = keys.start() } else { keys.stop() }
+    if keysReady != listening { keysReady = listening }
     if !keysReady { stopLearning() }
     if previous != [mic, access, keysReady] { log(.permissionsChanged) }
   }
@@ -429,7 +440,7 @@ enum Page: String, CaseIterable {
     remaining = 0
     ticket = nil
     elapsed = 0
-    levels = Array(repeating: 0, count: 20)
+    meter.reset()
     let app = NSWorkspace.shared.frontmostApplication
     capturedApp = app?.localizedName ?? ""
     capturedBundle = app?.bundleIdentifier ?? ""
@@ -717,8 +728,7 @@ enum Page: String, CaseIterable {
     }
     if phase == .recording && !cancelling {
       elapsed = recorder.elapsed
-      levels.removeFirst()
-      levels.append(recorder.power)
+      meter.add(recorder.power)
     }
     if phase == .idle && !receipt.isEmpty {
       if !previewText.isEmpty {

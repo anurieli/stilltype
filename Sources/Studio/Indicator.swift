@@ -41,38 +41,83 @@ private let jade = Color(red: 0.75, green: 0.94, blue: 0.78)
 private let night = Color(red: 0.075, green: 0.115, blue: 0.108)
 private let cancelRed = Color(red: 1, green: 0.42, blue: 0.40)
 
-/// Layered curves are driven by measured signal energy; there is no animation timer at rest.
-private struct Ribbon: View {
-  let levels: [Double]
-  var body: some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
-      Canvas { context, size in
-        let t = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 80)
-        for layer in 0..<3 {
-          var wave = Path()
-          for i in 0...80 {
-            let x = Double(i) / 80
-            let position = x * Double(levels.count - 1)
-            let left = Int(position)
-            let right = min(levels.count - 1, left + 1)
-            let energy = levels[left] + (levels[right] - levels[left]) * (position - Double(left))
-            let envelope = pow(max(0, sin(.pi * x)), 0.65)
-            let height = (0.8 + energy * size.height * 0.48) * envelope
-            let phase = 2 * Double(layer)
-            let y =
-              size.height / 2 + height
-              * (0.72 * sin(x * 13.8 - t * 6.8 + phase) + 0.28 * cos(x * 23 + t * 3.1 + phase))
-            let point = CGPoint(x: x * size.width, y: y)
-            if i == 0 { wave.move(to: point) } else { wave.addLine(to: point) }
-          }
-          context.stroke(
-            wave,
-            with: .color(layer == 0 ? jade : layer == 1 ? .cyan.opacity(0.52) : jade.opacity(0.28)),
-            style: StrokeStyle(lineWidth: layer == 0 ? 1.9 : 1.2, lineCap: .round, lineJoin: .round)
-          )
-        }
-      }
-    }.accessibilityHidden(true)
+/// Layered curves driven by measured signal energy. They are drawn with shape
+/// layers because redrawing a SwiftUI canvas every frame kept a CPU core busy.
+private struct Ribbon: NSViewRepresentable {
+  let meter: LevelMeter
+  func makeNSView(context: Context) -> RibbonView { RibbonView(meter: meter) }
+  func updateNSView(_ view: RibbonView, context: Context) {}
+}
+final class RibbonView: NSView {
+  private let meter: LevelMeter
+  private var timer: Timer?
+  private let waves: [CAShapeLayer]
+  init(meter: LevelMeter) {
+    self.meter = meter
+    let colors: [Color] = [jade, .cyan.opacity(0.52), jade.opacity(0.28)]
+    waves = colors.enumerated().map { index, color in
+      let wave = CAShapeLayer()
+      wave.fillColor = nil
+      wave.strokeColor = NSColor(color).cgColor
+      wave.lineWidth = index == 0 ? 1.9 : 1.2
+      wave.lineCap = .round
+      wave.lineJoin = .round
+      return wave
+    }
+    super.init(frame: .zero)
+    wantsLayer = true
+    waves.forEach { layer?.addSublayer($0) }
+    setAccessibilityElement(false)
+  }
+  @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+  deinit { timer?.invalidate() }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    timer?.invalidate()
+    timer = nil
+    guard window != nil else { return }
+    let next = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.draw() }
+    }
+    RunLoop.main.add(next, forMode: .common)
+    timer = next
+  }
+  override func layout() {
+    super.layout()
+    draw()
+  }
+  override func viewDidChangeBackingProperties() {
+    super.viewDidChangeBackingProperties()
+    waves.forEach { $0.contentsScale = window?.backingScaleFactor ?? 2 }
+  }
+  private func draw() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    let t = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 80)
+    for (index, wave) in waves.enumerated() {
+      wave.path = Self.path(levels: meter.levels, size: bounds.size, time: t, layer: index)
+    }
+    CATransaction.commit()
+  }
+  static func path(levels: [Double], size: CGSize, time t: Double, layer: Int) -> CGPath {
+    let wave = CGMutablePath()
+    for i in 0...80 {
+      let x = Double(i) / 80
+      let position = x * Double(levels.count - 1)
+      let left = Int(position)
+      let right = min(levels.count - 1, left + 1)
+      let energy = levels[left] + (levels[right] - levels[left]) * (position - Double(left))
+      let envelope = pow(max(0, sin(.pi * x)), 0.65)
+      let height = (0.8 + energy * size.height * 0.48) * envelope
+      let phase = 2 * Double(layer)
+      let y =
+        size.height / 2 + height
+        * (0.72 * sin(x * 13.8 - t * 6.8 + phase) + 0.28 * cos(x * 23 + t * 3.1 + phase))
+      let point = CGPoint(x: x * size.width, y: y)
+      if i == 0 { wave.move(to: point) } else { wave.addLine(to: point) }
+    }
+    return wave
   }
 }
 struct Indicator: View {
@@ -129,9 +174,9 @@ struct Indicator: View {
             if s.phase == .paused {
               Image(systemName: "pause.fill").foregroundStyle(jade)
             } else {
-              Ribbon(levels: s.levels).frame(width: s.recordingLocked ? 56 : 70, height: 24)
+              Ribbon(meter: s.meter).accessibilityHidden(true).frame(width: s.recordingLocked ? 56 : 70, height: 24)
             }
-            Text(String(format: "%d:%02d", Int(s.elapsed) / 60, Int(s.elapsed) % 60)).font(
+            Text(String(format: "%d:%02d", s.elapsedSeconds / 60, s.elapsedSeconds % 60)).font(
               .system(size: 11, weight: .medium, design: .monospaced)
             ).foregroundStyle(.white.opacity(0.82))
             if s.recordingLocked {

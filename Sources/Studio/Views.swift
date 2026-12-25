@@ -133,6 +133,28 @@ struct StudioView: View {
     }
   }
 }
+private struct DeskWave: View {
+  @ObservedObject var meter: LevelMeter
+  let active: Bool
+  var body: some View {
+    let levels = meter.levels
+    Canvas { c, sz in
+      for n in 0..<30 {
+        let x = Double(n) / 29
+        let envelope = sin(x * .pi)
+        let h =
+          3
+          + (active ? levels[n % levels.count] : abs(sin(x * 13) + 0.5 * cos(x * 37)) / 1.5)
+          * envelope * (sz.height - 4)
+        c.fill(
+          Path(
+            roundedRect: CGRect(
+              x: x * (sz.width - 3), y: (sz.height - h) / 2, width: 3, height: h),
+            cornerRadius: 1.5), with: .color(mint.opacity(0.9)))
+      }
+    }.frame(width: 104, height: 47).accessibilityHidden(true)
+  }
+}
 private struct Desk: View {
   @ObservedObject var s: Studio
   var select: (UUID) -> Void
@@ -145,7 +167,7 @@ private struct Desk: View {
             Text("MICROPHONE").font(.system(size: 10, weight: .semibold, design: .monospaced))
               .tracking(1.4)
             Spacer()
-            Text(timeText(s.elapsed)).monospacedDigit()
+            Text(timeText(Double(s.elapsedSeconds))).monospacedDigit()
           }.foregroundStyle(mint)
           HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 7) {
@@ -162,23 +184,7 @@ private struct Desk: View {
               ).foregroundStyle(.white.opacity(0.8))
             }
             Spacer()
-            Canvas { c, sz in
-              for n in 0..<30 {
-                let x = Double(n) / 29
-                let envelope = sin(x * .pi)
-                let active = s.phase == .recording && !s.cancelling
-                let h =
-                  3
-                  + (active
-                    ? s.levels[n % s.levels.count] : abs(sin(x * 13) + 0.5 * cos(x * 37)) / 1.5)
-                  * envelope * (sz.height - 4)
-                c.fill(
-                  Path(
-                    roundedRect: CGRect(
-                      x: x * (sz.width - 3), y: (sz.height - h) / 2, width: 3, height: h),
-                    cornerRadius: 1.5), with: .color(mint.opacity(0.9)))
-              }
-            }.frame(width: 104, height: 47).accessibilityHidden(true)
+            DeskWave(meter: s.meter, active: s.phase == .recording && !s.cancelling)
           }
           Divider().overlay(.white.opacity(0.2))
           HStack {

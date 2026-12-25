@@ -80,6 +80,7 @@ extension DesktopTests {
       delegate.hud.isReleasedWhenClosed = false
       delegate.hud.isOpaque = false
       delegate.hud.backgroundColor = .clear
+      delegate.hud.alphaValue = 0  // Keep the test widget off the user's screen.
       delegate.hud.contentView = WidgetHost(rootView: Indicator(s: s))
       s.onHUD = { delegate.presentHUD($0) }
       s.destinationProvider = { nil }
