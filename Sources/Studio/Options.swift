@@ -69,7 +69,9 @@ struct Options: View {
               row(
                 m.name,
                 "\(m.size) · "
-                  + (m.name.hasPrefix("Utter") ? "Dictation fine-tune · Q6_K" : "Metal · Q4_K_M")
+                  + (m.name.hasPrefix("Utter")
+                    ? "Dictation fine-tune · Q6_K"
+                    : m.name.hasPrefix("Gemma") ? "Best for Transform · QAT Q4" : "Metal · Q4_K_M")
               ) {
                 if s.selected == m {
                   Label("Selected", systemImage: "checkmark.circle.fill").font(.caption)

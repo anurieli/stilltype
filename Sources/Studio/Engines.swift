@@ -168,6 +168,26 @@ actor CleanupEngine {
     guard p.terminationStatus == 0 else { throw Issue("Local cleanup worker is unavailable.") }
     return data
   }
+  /// Runs the Reshape node on the model that `prepare` loaded.
+  func reshape(_ text: String, request ask: String) throws -> String {
+    let body = try JSONSerialization.data(withJSONObject: [
+      "messages": [
+        ["role": "system", "content": ReshapeNode.prompt],
+        ["role": "user", "content": ReshapeNode.message(request: ask, text: text)],
+      ],
+      "temperature": 0, "seed": 7, "max_tokens": 3000,
+      "chat_template_kwargs": ["enable_thinking": false],
+    ])
+    let data = try request("v1/chat/completions", body, timeout: 60)
+    let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let choice = (result?["choices"] as? [[String: Any]])?.first
+    guard
+      let value = ReshapeNode.accept(
+        (choice?["message"] as? [String: Any])?["content"] as? String ?? "",
+        finishReason: choice?["finish_reason"] as? String)
+    else { throw Issue("The model did not return usable text.") }
+    return value
+  }
   func edit(_ raw: String, mode: Mode, terms: [Term], instruction: String) throws -> (
     String, String?
   ) {

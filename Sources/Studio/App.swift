@@ -192,8 +192,10 @@ import SwiftUI
       size = NSSize(width: 96, height: 40)
     } else if studio.cancelling {
       size = NSSize(width: 252, height: 42)
+    } else if studio.asking {
+      size = TransformBox.size(studio.ask)
     } else if studio.phase == .recording || studio.phase == .paused {
-      size = NSSize(width: studio.recordingLocked ? 218 : 181, height: 42)
+      size = NSSize(width: studio.recordingLocked ? 244 : 181, height: 42)
     } else {
       size = NSSize(width: studio.phase == .idle ? 240 : 178, height: 42)
     }
@@ -205,6 +207,15 @@ import SwiftUI
         NSRect(
           x: (frame.midX - size.width / 2).rounded(), y: frame.minY + 5, width: size.width,
           height: size.height), display: true)
+    }
+    let typing = studio.asking && !studio.cancelling
+    if let panel = hud as? DockPanel, panel.takesTyping != typing {
+      panel.takesTyping = typing
+      // Ordering out hands the keyboard back to the app in front.
+      if !typing { panel.orderOut(nil) }
+      panel.orderFrontRegardless()
+      if typing { panel.makeKey() }
+      return
     }
     hud.orderFrontRegardless()
   }

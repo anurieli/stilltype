@@ -25,3 +25,16 @@ Phonon-2.5 is another multilingual v3-family alternative. FluidAudio reports 2.0
 ## Cleanup candidates
 
 The local comparison covers Qwen3.5 0.8B, 2B and 4B at Q4_K_M, and the Qwen3-1.7B Utter dictation fine-tune at Q6_K. All four use greedy generation, reasoning disabled, an 8,192-token context, the same editing prompt, the same deterministic formatting and the same faithfulness checks. Utter’s model card describes English and Hindi training. For multilingual use, Settings also offers the three Qwen models. The results include concrete misses, timings and unmodified outputs. [Utter](https://huggingface.co/hpal007/utter-dictation-cleanup-GGUF) · [Qwen 0.8B](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF) · [Qwen 2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) · [Qwen 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF)
+
+## Transform model
+
+The Reshape step needs a model that follows an open instruction, which the Utter cleanup fine-tune is not built for. On 2026-12-25 four local candidates answered the same seven requests (short professional email, bullet points, checklist, Hebrew translation, grammar fix, more formal, one comma-separated line) with greedy decoding and thinking disabled, on the M3 Ultra.
+
+| Model | Seen on these requests | Time per request |
+|---|---|---:|
+| Qwen3.5 · 2B Q4_K_M | Usable English, broken Hebrew | 0.11 to 0.80 s |
+| Qwen3.5 · 4B Q4_K_M | Good English, poor Hebrew | 0.13 to 0.96 s |
+| Gemma 4 E2B QAT Q4 | Good English, Hebrew with garbled words | 0.08 to 0.85 s |
+| Gemma 4 E4B QAT Q4 | Good English, clearly the best Hebrew | 0.12 to 1.01 s |
+
+Gemma 4 E4B once added a dollar sign to a plain number; the prompt now forbids that. This is a smoke comparison judged by reading the outputs, not a scored benchmark. Model: [unsloth/gemma-4-E4B-it-qat-GGUF](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF), Apache-2.0.

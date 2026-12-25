@@ -3,8 +3,39 @@ import DictationCore
 import SwiftUI
 
 final class DockPanel: NSPanel {
-  override var canBecomeKey: Bool { false }
+  /// Only the Transform box takes typing. The app in front stays active.
+  var takesTyping = false
+  override var canBecomeKey: Bool { takesTyping }
   override var canBecomeMain: Bool { false }
+  /// Without an active app there is no Edit menu to route these.
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    let actions = ["v": "paste:", "c": "copy:", "x": "cut:", "a": "selectAll:", "z": "undo:"]
+    if takesTyping, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+      let action = actions[event.charactersIgnoringModifiers ?? ""],
+      NSApp.sendAction(NSSelectorFromString(action), to: nil, from: self)
+    {
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
+}
+/// Sizes of the Transform box. It wraps long requests and never grows wider.
+enum TransformBox {
+  static let width: CGFloat = 340
+  static let textWidth: CGFloat = 290
+  static let lineHeight: CGFloat = 17
+  static let maxLines = 4
+  static func lines(_ text: String) -> Int {
+    guard !text.isEmpty else { return 1 }
+    let box = (text as NSString).boundingRect(
+      with: NSSize(width: textWidth - 6, height: .greatestFiniteMagnitude),
+      options: [.usesLineFragmentOrigin, .usesFontLeading],
+      attributes: [.font: NSFont.systemFont(ofSize: 13)])
+    return min(maxLines, max(1, Int((box.height / 16).rounded())))
+  }
+  static func size(_ text: String) -> NSSize {
+    NSSize(width: width, height: 58 + CGFloat(lines(text)) * lineHeight)
+  }
 }
 final class WidgetHost<Content: View>: NSHostingView<Content> {
   var onHover: ((Bool) -> Void)?
@@ -126,6 +157,8 @@ struct Indicator: View {
     Group {
       if s.cancelling {
         cancelling
+      } else if s.asking {
+        TransformField(s: s)
       } else if s.phase == .idle && !s.previewText.isEmpty {
         preview
       } else if s.phase == .idle && s.receipt.isEmpty && s.widgetHovered {
@@ -185,6 +218,11 @@ struct Indicator: View {
               } label: {
                 Image(systemName: s.phase == .paused ? "play.fill" : "pause.fill")
               }.help(s.phase == .paused ? "Resume" : "Pause")
+              Button {
+                s.transform()
+              } label: {
+                Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
+              }.help("Transform: stop and say what to do with it").accessibilityLabel("Transform")
               Button {
                 s.act(.toggle)
               } label: {
@@ -282,5 +320,32 @@ struct Indicator: View {
     }.padding(12).background(night, in: RoundedRectangle(cornerRadius: 16)).overlay(
       RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.17))
     ).padding(3)
+  }
+}
+
+private struct TransformField: View {
+  @ObservedObject var s: Studio
+  @FocusState private var focused: Bool
+  var body: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack(alignment: .top, spacing: 8) {
+        Image(systemName: "wand.and.stars").font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(jade)
+        TextField("What should I do with it?", text: $s.ask, axis: .vertical)
+          .textFieldStyle(.plain).font(.system(size: 13))
+          .lineLimit(1...TransformBox.maxLines).focused($focused)
+          .frame(width: TransformBox.textWidth, alignment: .leading)
+          .onSubmit { s.submitTransform() }
+          .onExitCommand { s.cancel() }
+          .accessibilityLabel("Transform request")
+      }
+      Text("↩ apply · ↩ on empty keeps your words · esc cancel")
+        .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+    }.padding(.horizontal, 14).padding(.vertical, 11)
+      .frame(width: TransformBox.width - 6, alignment: .leading)
+      .background(night, in: RoundedRectangle(cornerRadius: 16))
+      .overlay(
+        RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.18)).allowsHitTesting(false))
+      .onAppear { DispatchQueue.main.async { focused = true } }
   }
 }

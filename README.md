@@ -4,7 +4,7 @@
 
 **Blazing-fast, private voice-to-text for Apple Silicon Macs.**
 
-**Hold ⌥⌘, speak, and release to paste at your cursor.** OpenSpeech is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both models come in the app, so everyday dictation works offline from the first launch.
+**Hold ⌥⌘, speak, and release to paste at your cursor.** OpenSpeech is an open-source alternative to Wispr Flow for Apple Silicon Macs. It recognizes speech and edits the transcript on your Mac. Both dictation models come in the app, so everyday dictation works offline from the first launch. A third, optional model [transforms a take](#transform-a-take) on request.
 
 [**Download OpenSpeech 1.6.6 for Mac · 1.98 GB ZIP**](https://github.com/theopenstudio/openspeech/releases/download/v1.6.6/OpenSpeech-1.6.6-macOS-arm64.zip) · [Setup](#first-dictation) · [Spoken commands](#spoken-commands) · [Model choices](#models-and-writing) · [Troubleshooting](#troubleshooting)
 
@@ -74,6 +74,14 @@ Say the commands in English. The command parser runs before AI cleanup, so you c
 
 ## Models and writing
 
+OpenSpeech uses a different local model for each job:
+
+| Job | Model | Download | When it runs |
+|---|---|---:|---|
+| Speech to text | Parakeet TDT 0.6B v3 | Included | Every take |
+| Cleanup | Utter · 1.7B (or a Qwen3.5 model below) | Included | Every take in Light or Polished |
+| Transform | Gemma 4 · E4B (QAT Q4) | 4.22 GB, optional | Only when you use [Transform](#transform-a-take) |
+
 **Start with the defaults.** Parakeet TDT 0.6B v3 turns speech into text using Core ML. OpenSpeech applies spoken commands and your dictionary, then Utter Qwen3-1.7B edits the text locally using Metal. The selected cleanup model stays warm between dictations. The default pair took a median **125 ms** for recognition plus cleanup on 13 short recordings on the M3 Ultra. That timing excludes speaking and insertion. [Benchmark and examples](BENCHMARK.md)
 
 ### Choose how much editing you want
@@ -87,6 +95,16 @@ Go to **Settings → General → Cleanup**.
 | Polished | Also smooths sentence structure and flow. Review names, numbers and technical wording in History when precision matters. |
 
 For example, *“Um, let’s schedule it for Tuesday, actually no, Wednesday at five period”* can become **“Let’s schedule it for Wednesday at five.”** The model is instructed to preserve the original language. OpenSpeech checks details such as numbers, negation and dictionary spellings and can fall back to the rule-based version. Ambiguous edits may still need correction.
+
+### Transform a take
+
+> New in 1.7.0. The 1.6.6 download above does not include it yet, so [build from source](#build-and-verify) to use it.
+
+While recording hands-free, click the wand button. Recording stops and a small box asks what to do with what you said: *make this a short email*, *bullet points*, *translate to Hebrew*. Press Return to insert the result, or Return on an empty box to insert the take as usual. Esc cancels, with the usual five seconds to keep the recording.
+
+This is the **Reshape** step. It runs on your Mac over a private socket. Download **Gemma 4 · E4B** under **Settings → Models** for the best results, especially outside English. OpenSpeech picks it automatically, and otherwise uses Qwen3.5 4B or 2B if one is installed. You do not need to **Select** it: that button changes the cleanup model. The model is loaded only while a take is being transformed. History keeps both what you said and the result. Check translations and rewritten facts before sending.
+
+Gemma was picked on seven short rewrite requests run on an M3 Ultra (email, bullets, checklist, formal tone, grammar, one line and Hebrew translation). It answered in 0.1 to 1.0 s once loaded and used up to 4.29 GiB while loaded, on top of the dictation models. That is a small informal check, mainly judged on the Hebrew translation, so read results before sending them. [Details](RESEARCH.md#transform-model)
 
 ### Optional cleanup models
 

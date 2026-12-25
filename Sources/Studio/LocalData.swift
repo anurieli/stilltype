@@ -13,7 +13,7 @@ struct FeedbackNote: Codable, Identifiable {
 enum DiagnosticEvent: String, Codable {
   case launched, permissionsChanged, modelsReady, modelFailure, recordingStarted, recordingFailed
   case paused, resumed, cancelling, kept, cancelled, transcribed, cleanupFallback, delivery, pasteBack, undo
-  case processingFailed, libraryChanged
+  case processingFailed, libraryChanged, transformRequested, transformed, transformFailed
 }
 
 /// Only operational fields are accepted here. Transcript, clipboard and field content
