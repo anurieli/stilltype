@@ -3,8 +3,11 @@ import AppKit
 import DictationCore
 import SwiftUI
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
+  NSMenuDelegate
+{
   let studio: Studio
+  let usage = UsageMonitor()
   init(studio: Studio) {
     self.studio = studio
     super.init()
@@ -28,6 +31,17 @@ import SwiftUI
     menu.item(withTitle: "Undo Last Paste")?.isHidden = true
     return menu
   }
+  func addUsageMeter(to menu: NSMenu) {
+    let view = NSHostingView(rootView: UsageMeterView(monitor: usage))
+    view.frame.size = view.fittingSize
+    let entry = NSMenuItem()
+    entry.view = view
+    menu.addItem(.separator())
+    menu.addItem(entry)
+    menu.delegate = self
+  }
+  func menuWillOpen(_ menu: NSMenu) { usage.menu(open: true) }
+  func menuDidClose(_ menu: NSMenu) { usage.menu(open: false) }
   func applicationDidFinishLaunching(_ note: Notification) {
     guard hud == nil else { return }
     if let id = Bundle.main.bundleIdentifier,
@@ -50,6 +64,8 @@ import SwiftUI
     let editItem = NSMenuItem()
     mainMenu.addItem(appItem)
     mainMenu.setSubmenu((menu.copy() as! NSMenu), for: appItem)
+    addUsageMeter(to: menu)
+    usage.start()
     let edit = NSMenu(title: "Edit")
     for (name, action, key) in [
       ("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),

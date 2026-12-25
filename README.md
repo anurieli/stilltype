@@ -140,6 +140,17 @@ Undo targets the recorded field and inserted span. It checks the deadline, focus
 
 Local files are under `~/Library/Application Support/OpenSpeech/`. Library.json stores history, settings, approval state and the dictionary. Models contains optional installed GGUFs. Temporary contains active takes. Completed, failed and cancelled takes are removed unless audio retention was enabled for a completed recording. The next launch clears interrupted temporary WAV files. Retained WAVs are accessible from History. Model downloads are the app’s outbound network operation. Inference calls use a filesystem Unix socket in a private directory.
 
+## Memory and CPU use
+
+The bottom of the menu bar menu shows what OpenSpeech and its cleanup model are using now, plus the peak memory since launch. Readings are taken every five seconds, or every second while the menu is open. They stay on your Mac and are not saved.
+
+| Meter | Green | Orange | Red |
+|---|---|---|---|
+| Memory | Under 3 GB | 3 GB | 5 GB |
+| CPU, 1 minute average | Under 40% | 40% | 100% |
+
+CPU is measured like Activity Monitor: 100% is one full core. On Macs with less than about 12 GB of memory, the memory limits drop to 25% and 40% of what is installed. The larger 4B cleanup model can sit in orange during normal use. GPU use is not shown.
+
 ## Feedback, storage and deletion
 
 Open **Feedback** to save a private problem report or idea. Each note records the app version. Transcription-specific ratings, corrections and approval for training live in **History**.
