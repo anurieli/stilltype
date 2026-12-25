@@ -1,7 +1,18 @@
 import Foundation
 
 public enum Phase: String, Codable { case idle, recording, paused, transcribing, cleaning }
-public enum Action: String, Codable, CaseIterable { case toggle, lock, pause, cancel, recall }
+public enum Action: String, Codable, CaseIterable {
+  case toggle, lock, pause, cancel, recall
+  public func available(in phase: Phase) -> Bool {
+    switch self {
+    case .lock: return phase == .idle || phase == .recording
+    case .pause: return phase == .recording || phase == .paused
+    case .cancel: return phase != .idle
+    case .recall: return phase == .idle
+    case .toggle: return phase == .idle || phase == .recording || phase == .paused
+    }
+  }
+}
 public enum Mode: String, Codable, CaseIterable {
   case verbatim = "Verbatim"
   case light = "Light"
@@ -47,6 +58,20 @@ public struct Session {
   }
 }
 
+/// The grace period between asking to cancel a take and discarding it.
+public struct CancelCountdown {
+  public static let seconds = 5.0
+  /// Anything shorter is treated as a misfire and discarded at once.
+  public static let minimumTake = 2.0
+  public static func applies(to take: Double) -> Bool { take >= minimumTake }
+  private let started: Double
+  public init(at time: Double) { started = time }
+  public func fraction(at time: Double) -> Double {
+    min(1, max(0, (time - started) / Self.seconds))
+  }
+  public func expired(at time: Double) -> Bool { fraction(at: time) >= 1 }
+}
+
 public struct BindingKey: Codable, Equatable {
   public var mods: Int  // control 1, option 2, shift 4, command 8, function 16
   public var key: Int?  // physical macOS virtual key, nil for a clean modifier tap
@@ -66,6 +91,33 @@ public struct BindingKey: Codable, Equatable {
     defaults.merging(stored.filter { $0.value.isAllowed(for: $0.key) }) { _, saved in saved }
   }
 }
+/// Chords to register with the system while Secure Input hides key presses from
+/// the event tap. Modifier changes still reach the tap, so a modifier-only hold
+/// needs nothing here.
+public enum SecureInputChords {
+  public static func needed(
+    phase: Phase, holding: Bool, bindings: [Action: BindingKey]
+  ) -> [BindingKey] {
+    var chords = [BindingKey]()
+    func add(_ chord: BindingKey) {
+      // The system cannot register chords that include fn.
+      if chord.key != nil, chord.mods & 16 == 0, !chords.contains(chord) { chords.append(chord) }
+    }
+    for action in Action.allCases {
+      guard action.available(in: phase), let chord = bindings[action],
+        chord.isAllowed(for: action)
+      else { continue }
+      // A held key needs its release, which a registered chord does not report here.
+      if holding && action == .toggle { continue }
+      add(chord)
+    }
+    if phase != .idle {
+      add(.escape)
+      if holding, let start = bindings[.toggle] { add(.init(start.mods, BindingKey.escape.key)) }
+    }
+    return chords
+  }
+}
 public enum KeyEvent {
   case flags(Int)
   case down(Int, Int, Bool)
@@ -82,15 +134,7 @@ public struct ShortcutRouter {
   public mutating func handle(
     _ e: KeyEvent, time: Double, phase: Phase, bindings: [Action: BindingKey]
   ) -> (Action?, Bool) {
-    func available(_ action: Action) -> Bool {
-      switch action {
-      case .lock: return phase == .idle || phase == .recording
-      case .pause: return phase == .recording || phase == .paused
-      case .cancel: return phase != .idle
-      case .recall: return phase == .idle
-      case .toggle: return phase == .idle || phase == .recording || phase == .paused
-      }
-    }
+    func available(_ action: Action) -> Bool { action.available(in: phase) }
     switch e {
     case .flags(let mods):
       if mods != 0 {

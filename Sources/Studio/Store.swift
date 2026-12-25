@@ -52,6 +52,9 @@ enum Page: String, CaseIterable {
   var receiptSpan = 3.0
   @Published var page = Page.desk
   @Published var phase = Phase.idle
+  /// True while a cancelled take can still be kept. The take holds its phase until then.
+  @Published private(set) var cancelling = false
+  @Published private(set) var cancelFraction = 0.0
   @Published var elapsed: Double = 0
   @Published var levels = Array(repeating: 0.0, count: 20)
   @Published var ready = false
@@ -92,6 +95,10 @@ enum Page: String, CaseIterable {
   var onMenu: () -> Void = {}
   private var state = Session(), ticket: UndoTicket?, file: URL?,
     inFlight: Task<Void, Never>?
+  private var countdown: CancelCountdown?
+  // What Keep has to do, and what the widget says if the countdown runs out.
+  private var wasPaused = false, captureEnded = false, needsRetry = false
+  private var discardReceipt = ("Cancelled", "xmark")
   private var capturedApp = "", capturedBundle = "", receiptUntil: Double = 0, undoUntil: Double = 0,
     lastAccessCheck: Double = 0, lockedLibrary = false
   private var timer: Timer?, observers = [NSObjectProtocol]()
@@ -138,7 +145,12 @@ enum Page: String, CaseIterable {
     keys.locked = { [weak self] in self?.recordingLocked ?? false }
     keys.onHold = { [weak self] in self?.gesture($0) }
     keys.bindings = library.preferences.bindings
-    keys.phase = { [weak self] in self?.phase ?? .idle }
+    // Shortcuts behave as idle during the countdown, so the dictation shortcut
+    // arrives as a fresh press and Escape goes back to the app in front.
+    keys.phase = { [weak self] in
+      guard let self, !self.cancelling else { return .idle }
+      return self.phase
+    }
     keys.onAction = { [weak self] in self?.act($0) }
     recorder.onFailure = { [weak self] reason in Task { @MainActor in self?.failRecording(reason) }
     }
@@ -171,7 +183,8 @@ enum Page: String, CaseIterable {
             return
           }
           Task { @MainActor in
-            self?.failRecording("An audio input disconnected. The recording was cancelled.")
+            // Usually an unrelated device; the recorder decides if ours is gone.
+            self?.recorder.reconnectIfStopped()
           }
         })
     }
@@ -305,6 +318,11 @@ enum Page: String, CaseIterable {
     learning = nil
   }
   func gesture(_ effect: HoldEffect) {
+    if cancelling {
+      // Releasing the hold after clicking cancel must not submit the take.
+      if effect == .start || effect == .lock { keepAndFinish() }
+      return
+    }
     switch effect {
     case .start:
       if phase == .idle {
@@ -318,6 +336,15 @@ enum Page: String, CaseIterable {
     }
   }
   func act(_ action: Action) {
+    if cancelling {
+      switch action {
+      case .cancel:
+        discard()
+      case .toggle, .lock: keepAndFinish()
+      case .pause, .recall: break
+      }
+      return
+    }
     if action == .recall {
       guard phase == .idle else { return }
       guard let latest = library.entries.first else {
@@ -440,6 +467,10 @@ enum Page: String, CaseIterable {
     }
     sync()
     onHUD(true)
+    process(path)
+  }
+  // Also the retry path when a failed transcription is kept.
+  private func process(_ path: URL) {
     let token = state.id
     let duration = elapsed
     let prefs = activePrefs
@@ -449,8 +480,10 @@ enum Page: String, CaseIterable {
     let model = prefs.mode == .verbatim ? "Verbatim" : selected?.name ?? "Local rules"
     let app = capturedApp
     inFlight = Task {
-      // This task exclusively owns the file once transcription starts, including cancellation.
-      defer { try? Files.fm.removeItem(at: path) }
+      // This task owns the file once transcription starts, including cancellation.
+      // A failure hands it back so the take can still be kept.
+      var handedBack = false
+      defer { if !handedBack { try? Files.fm.removeItem(at: path) } }
       do {
         let started = uptime
         let raw = try await speech.transcribe(path)
@@ -473,6 +506,9 @@ enum Page: String, CaseIterable {
           output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
           detail = "Cleanup unavailable · light rules used"
         }
+        let cleanSeconds = uptime - recognized
+        // Finish the work during a countdown, but deliver only if the take is kept.
+        while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
         guard !output.isEmpty else {
           guard !Task.isCancelled, state.complete(token) else { return }
           file = nil
@@ -481,7 +517,6 @@ enum Page: String, CaseIterable {
           return
         }
         if detail != nil { log(.cleanupFallback, session: token) }
-        let cleanSeconds = uptime - recognized
         let target = try await currentDestination()
         guard !Task.isCancelled, state.complete(token) else { return }
         // Capture and insert without yielding back to the main run loop, so
@@ -511,32 +546,94 @@ enum Page: String, CaseIterable {
         show(result, reason: delivery.lastReason, text: output)
       } catch {
         guard state.id == token else { return }
-        file = nil
-        _ = state.apply(.cancel)
-        sync()
+        handedBack = true
+        needsRetry = true
         message = error.localizedDescription
         log(.processingFailed, session: token, outcome: phase.rawValue, errorCode: (error as NSError).code)
-        toast("Transcription stopped", "exclamationmark.circle")
+        startCancelling("Transcription stopped", "exclamationmark.circle")
       }
     }
   }
-  func cancel() {
-    let recording = phase == .recording || phase == .paused
+  func cancel() { startCancelling("Cancelled", "xmark") }
+  /// Holds the take for a few seconds so an accidental cancel can be reversed.
+  private func startCancelling(_ receipt: String, _ icon: String) {
+    guard phase != .idle else { return }
+    discardReceipt = (receipt, icon)
+    guard !cancelling else { return }
+    if phase == .recording || phase == .paused { elapsed = recorder.elapsed }
+    guard CancelCountdown.applies(to: elapsed) else {
+      discard()
+      return
+    }
+    wasPaused = phase == .paused
+    if phase == .recording { recorder.pause() }
+    countdown = CancelCountdown(at: uptime)
+    cancelFraction = 0
+    cancelling = true
+    log(.cancelling, session: state.id)
+    sync()
+  }
+  func keep() {
+    guard cancelling else { return }
+    let retry = needsRetry, ended = captureEnded
+    endCountdown()
+    log(.kept, session: state.id)
+    switch phase {
+    case .recording, .paused:
+      recordingLocked = true  // The hold keys are no longer down.
+      do {
+        if ended { throw Issue("The recording was interrupted.") }
+        if !wasPaused { try recorder.resume() }
+        sync()
+      } catch {
+        // The microphone is gone, so transcribe what was captured.
+        finish()
+      }
+    case .transcribing, .cleaning:
+      sync()
+      if retry, let file { process(file) }
+    case .idle: break
+    }
+  }
+  /// The dictation shortcut during the countdown inserts the take as usual.
+  private func keepAndFinish() {
+    guard phase == .recording || phase == .paused else {
+      keep()
+      return
+    }
+    endCountdown()
+    log(.kept, session: state.id)
+    finish()
+  }
+  private func endCountdown() {
+    countdown = nil
+    cancelling = false
+    cancelFraction = 0
+    captureEnded = false
+    needsRetry = false
+  }
+  /// Drops the active take immediately.
+  func discard() {
+    let ownsFile = phase == .recording || phase == .paused || needsRetry
     let token = state.id
     guard state.apply(.cancel) else { return }
+    let receipt = discardReceipt
+    discardReceipt = ("Cancelled", "xmark")
+    endCountdown()
     log(.cancelled, session: token)
     inFlight?.cancel()
     recorder.stop()
-    if recording, let file { try? Files.fm.removeItem(at: file) }
+    if ownsFile, let file { try? Files.fm.removeItem(at: file) }
     self.file = nil
     sync()
-    toast("Cancelled", "xmark")
+    toast(receipt.0, receipt.1)
   }
   func failRecording(_ reason: String) {
     if phase == .recording || phase == .paused {
-      cancel()
       message = reason
-      toast("Recording interrupted", "mic.slash")
+      captureEnded = true
+      startCancelling("Recording interrupted", "mic.slash")
+      recorder.stop()
     }
   }
   func sync() {
@@ -613,7 +710,12 @@ enum Page: String, CaseIterable {
     onMenu()
   }
   func tick(interactive: Bool) {
-    if phase == .recording {
+    if interactive { keys.followSecureInput() }
+    if let countdown {
+      cancelFraction = countdown.fraction(at: uptime)
+      if countdown.expired(at: uptime) { discard() }
+    }
+    if phase == .recording && !cancelling {
       elapsed = recorder.elapsed
       levels.removeFirst()
       levels.append(recorder.power)
@@ -645,7 +747,7 @@ enum Page: String, CaseIterable {
   func shutdown() async {
     timer?.invalidate()
     keys.stop()
-    cancel()
+    discard()
     await cleanup.stop()
   }
 }

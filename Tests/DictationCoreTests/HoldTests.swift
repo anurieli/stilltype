@@ -114,6 +114,32 @@ struct HoldTests {
     #expect(cancelled.0 == .cancel && cancelled.1)
     #expect(d.event(.flags(0)).0 == nil)
   }
+  @Test func secureInputRegistersOnlyTheKeysTheTapCannotSee() {
+    let custom: [Action: BindingKey] = [
+      .toggle: .init(3), .lock: .init(3, 49), .cancel: .escape, .recall: .init(9, 9),
+    ]
+    func chords(_ phase: Phase, holding: Bool = true) -> [BindingKey] {
+      SecureInputChords.needed(phase: phase, holding: holding, bindings: custom)
+    }
+    #expect(chords(.idle) == [.init(3, 49), .init(9, 9)])
+    #expect(chords(.recording) == [.init(3, 49), .escape, .init(3, 53)])
+    #expect(chords(.cleaning) == [.escape, .init(3, 53)])
+    #expect(
+      SecureInputChords.needed(
+        phase: .idle, holding: false, bindings: [.toggle: .init(2, 49), .lock: .init(16, 49)])
+        == [.init(2, 49)])
+  }
+  @Test func registeredSpaceLocksAHoldAndReleaseDoesNotFinish() {
+    // Under Secure Input the modifiers come from the tap and Space from the system.
+    var d = Driver()
+    _ = d.event(.flags(10))
+    _ = d.r.fire()
+    d.phase = .recording
+    #expect(d.event(.down(49, 10, false)).0 == .lock)
+    _ = d.event(.up(49))
+    d.locked = true
+    #expect(d.event(.flags(0)).0 == nil)
+  }
   @Test func lockWithAllKeysReportedTogether() {
     var d = Driver()
     let combo = d.event(.down(49, 10, false))

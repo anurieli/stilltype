@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.7
+
+- Keep recording when a Bluetooth microphone changes mode or another audio device disconnects. The app reconnects to the current microphone and continues the same take.
+- Press the dictation shortcut during the Cancelling countdown to finish and insert the take.
+- Keep Space to lock, Escape and Paste Back working while another app has Secure Input on, such as a password prompt left open in Terminal.
+- Show a five-second Cancelling countdown with a Keep this recording button before a take is discarded. It covers the red ×, Escape, microphone interruptions and failed transcriptions. Takes under two seconds are still discarded at once.
+
 ## 1.6.6
 
 - Insert at the focused field and cursor when transcription and cleanup finish, including after moving the cursor, changing pages or switching apps during dictation.

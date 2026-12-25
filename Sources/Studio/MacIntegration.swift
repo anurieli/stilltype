@@ -230,6 +230,7 @@ final class Keys {
   var phase: () -> Phase = { .idle }
   var onAction: (Action) -> Void = { _ in }
   var learn: ((BindingKey) -> Void)?
+  private let systemChords = SystemChords()
   private var learnMods = 0
   private var ignoreUp: Int?
   var active: Bool {
@@ -286,34 +287,7 @@ final class Keys {
       case .keyUp: input = .up(code)
       default: input = .pointer
       }
-      var regular = keys.bindings
-      if keys.usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
-        let cancel = regular[.cancel]
-      {
-        let (effect, consumed) = keys.hold.handle(
-          input, phase: keys.phase(), locked: keys.locked(), start: start, lock: lock,
-          cancel: cancel)
-        if let effect {
-          keys.pending?.cancel()
-          if effect == .arm {
-            let work = DispatchWorkItem { [weak keys] in
-              guard let keys, let action = keys.hold.fire() else { return }
-              keys.onHold(action)
-            }
-            keys.pending = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
-          } else if effect != .disarm {
-            DispatchQueue.main.async { keys.onHold(effect) }
-          }
-        }
-        if lock.key != nil { regular.removeValue(forKey: .lock) }
-        if consumed { return nil }
-      }
-      let (action, consume) = keys.router.handle(
-        input, time: ProcessInfo.processInfo.systemUptime, phase: keys.phase(),
-        bindings: regular)
-      if let action { DispatchQueue.main.async { keys.onAction(action) } }
-      return consume ? nil : Unmanaged.passUnretained(event)
+      return keys.route(input) ? nil : Unmanaged.passUnretained(event)
     }
     guard
       let tap = CGEvent.tapCreate(
@@ -327,7 +301,54 @@ final class Keys {
     CGEvent.tapEnable(tap: tap, enable: true)
     return active
   }
+  /// Applies one keyboard event to the shortcuts. True means it was ours to swallow.
+  private func route(_ input: KeyEvent) -> Bool {
+    var regular = bindings
+    if usesHold, let start = regular.removeValue(forKey: .toggle), let lock = regular[.lock],
+      let cancel = regular[.cancel]
+    {
+      let (effect, consumed) = hold.handle(
+        input, phase: phase(), locked: locked(), start: start, lock: lock,
+        cancel: cancel)
+      if let effect {
+        pending?.cancel()
+        if effect == .arm {
+          let work = DispatchWorkItem { [weak self] in
+            guard let self, let action = self.hold.fire() else { return }
+            self.onHold(action)
+          }
+          pending = work
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+        } else if effect != .disarm {
+          DispatchQueue.main.async { self.onHold(effect) }
+        }
+      }
+      if lock.key != nil { regular.removeValue(forKey: .lock) }
+      if consumed { return true }
+    }
+    let (action, consume) = router.handle(
+      input, time: ProcessInfo.processInfo.systemUptime, phase: phase(),
+      bindings: regular)
+    if let action { DispatchQueue.main.async { self.onAction(action) } }
+    return consume
+  }
+  /// Password prompts in any app, even in the background, hide Space and Escape
+  /// from the tap. Registered system chords still arrive, so use those meanwhile.
+  func followSecureInput() {
+    guard active, learn == nil, IsSecureEventInputEnabled() else {
+      systemChords.register([])
+      return
+    }
+    systemChords.onPress = { [weak self] chord in
+      guard let self, let key = chord.key else { return }
+      _ = self.route(.down(key, chord.mods, false))
+      _ = self.route(.up(key))
+    }
+    systemChords.register(
+      SecureInputChords.needed(phase: phase(), holding: usesHold, bindings: bindings))
+  }
   func stop() {
+    systemChords.register([])
     guard let port else { return }
     if CFMachPortIsValid(port) {
       CGEvent.tapEnable(tap: port, enable: false)
@@ -352,5 +373,56 @@ final class Keys {
     pending?.cancel()
     hold = HoldShortcut()
     router = ShortcutRouter()
+  }
+}
+
+/// Global chords delivered by the system itself, independent of the event tap.
+final class SystemChords {
+  var onPress: (BindingKey) -> Void = { _ in }
+  private var chords = [BindingKey](), references = [EventHotKeyRef]()
+  private var handler: EventHandlerRef?
+  private let signature: OSType = 0x4F53_504B  // OSPK
+
+  func register(_ wanted: [BindingKey]) {
+    guard wanted != chords else { return }
+    references.forEach { UnregisterEventHotKey($0) }
+    references = []
+    chords = wanted
+    guard !wanted.isEmpty else { return }
+    installHandler()
+    for (index, chord) in wanted.enumerated() {
+      guard let key = chord.key else { continue }
+      let mods =
+        (chord.mods & 1 != 0 ? controlKey : 0) | (chord.mods & 2 != 0 ? optionKey : 0)
+        | (chord.mods & 4 != 0 ? shiftKey : 0) | (chord.mods & 8 != 0 ? cmdKey : 0)
+      var reference: EventHotKeyRef?
+      let status = RegisterEventHotKey(
+        UInt32(key), UInt32(mods), EventHotKeyID(signature: signature, id: UInt32(index)),
+        GetApplicationEventTarget(), 0, &reference)
+      if status == noErr, let reference { references.append(reference) }
+    }
+  }
+  private func installHandler() {
+    guard handler == nil else { return }
+    var kind = EventTypeSpec(
+      eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    InstallEventHandler(
+      GetApplicationEventTarget(),
+      { _, event, context in
+        let me = Unmanaged<SystemChords>.fromOpaque(context!).takeUnretainedValue()
+        var id = EventHotKeyID()
+        guard
+          GetEventParameter(
+            event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+            MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
+          id.signature == me.signature, me.chords.indices.contains(Int(id.id))
+        else { return OSStatus(eventNotHandledErr) }
+        me.onPress(me.chords[Int(id.id)])
+        return noErr
+      }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), &handler)
+  }
+  deinit {
+    references.forEach { UnregisterEventHotKey($0) }
+    if let handler { RemoveEventHandler(handler) }
   }
 }
