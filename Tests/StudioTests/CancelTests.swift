@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import DictationCore
 import SwiftUI
@@ -8,6 +9,61 @@ import Testing
 extension DesktopTests {
   /// Uses the two real models and the muted fixture player, like WidgetTests.
   @MainActor struct CancelTests {
+    /// A Bluetooth mode change stops the engine and can change the sample rate.
+    @Test func recordingContinuesWhenTheAudioRouteChanges() async throws {
+      let audio = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Verification/Audio/dictation-2.wav")
+      let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "OpenSpeech-route-" + UUID().uuidString)
+      try Files.dir(folder)
+      defer { try? Files.fm.removeItem(at: folder) }
+      let other = folder.appendingPathComponent("other.wav")
+      let convert = Process()
+      convert.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
+      convert.arguments = ["-f", "WAVE", "-d", "LEI16@44100", audio.path, other.path]
+      try convert.run()
+      convert.waitUntilExit()
+      let recorder = Recorder(), take = folder.appendingPathComponent("take.wav")
+      var failures = 0
+      recorder.onFailure = { _ in failures += 1 }
+      recorder.fixtureInput = audio
+      try recorder.start(take)
+      func breakRoute() throws {
+        let engine = try #require(recorder.engine)
+        engine.stop()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+      }
+      try await Task.sleep(nanoseconds: 1_000_000_000)
+      let before = recorder.elapsed
+      #expect(before > 0.5)
+      recorder.fixtureInput = other
+      try breakRoute()
+      try await Task.sleep(nanoseconds: 1_500_000_000)
+      let after = recorder.elapsed
+      #expect(after > before + 0.9 && after < before + 1.8 && failures == 0)
+
+      // The input can be missing for a moment while the device switches.
+      recorder.fixtureInput = folder.appendingPathComponent("missing.wav")
+      try breakRoute()
+      try await Task.sleep(nanoseconds: 500_000_000)
+      #expect(failures == 0)
+      recorder.fixtureInput = other
+      try await Task.sleep(nanoseconds: 900_000_000)
+      #expect(recorder.elapsed > after + 0.3 && failures == 0)
+      let total = recorder.elapsed
+      recorder.stop()
+      let file = try AVAudioFile(forReading: take)
+      #expect(abs(Double(file.length) / file.processingFormat.sampleRate - total) < 0.05)
+
+      // A microphone that never comes back is reported once.
+      try recorder.start(take)
+      recorder.fixtureInput = folder.appendingPathComponent("missing.wav")
+      try breakRoute()
+      try await Task.sleep(nanoseconds: 4_000_000_000)
+      #expect(failures == 1)
+      recorder.stop()
+    }
     @Test(.enabled(if: ProcessInfo.processInfo.environment["OPENSPEECH_TEST_APP"] != nil))
     func cancelledTakeCanBeKeptUntilTheCountdownEnds() async throws {
       _ = NSApplication.shared
@@ -132,15 +188,26 @@ extension DesktopTests {
       try await waitFor { s.phase == .idle }
       #expect(s.library.entries.count == 3)
 
-      // A new dictation replaces the cancelled one, and a misfire skips the countdown.
+      // The dictation shortcut during the countdown inserts the take as usual.
+      for paused in [false, true] {
+        let count = s.library.entries.count
+        s.gesture(.start)
+        try await waitFor { s.elapsed > 2.5 }
+        if paused { s.act(.pause) }
+        s.act(.cancel)
+        #expect(s.cancelling)
+        s.gesture(.start)
+        #expect(s.phase == .transcribing && !s.cancelling)
+        s.gesture(.finish)
+        try await waitFor { s.phase == .idle }
+        #expect(s.library.entries.count == count + 1 && !s.previewText.isEmpty)
+      }
+
+      // A misfire skips the countdown.
       s.gesture(.start)
-      try await waitFor { s.elapsed > 2.1 }
-      s.act(.cancel)
-      s.gesture(.start)
-      #expect(s.phase == .recording && !s.cancelling && s.elapsed < 1)
       s.act(.cancel)
       #expect(s.phase == .idle && !s.cancelling)
-      #expect(try temporary().isEmpty && s.library.entries.count == 3)
+      #expect(try temporary().isEmpty && s.library.entries.count == 5)
       s.onHUD = { _ in }
       await s.shutdown()
     }

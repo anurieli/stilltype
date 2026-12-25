@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.9
+
+- Keep recording when a Bluetooth microphone changes mode or another audio device disconnects. The app reconnects to the current microphone and continues the same take.
+- Press the dictation shortcut during the Cancelling countdown to finish and insert the take.
+
 ## 1.6.8
 
 - Show memory and CPU meters at the bottom of the menu bar menu. They cover OpenSpeech and its cleanup model, and turn orange and then red when usage passes set limits.

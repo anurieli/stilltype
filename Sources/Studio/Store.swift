@@ -157,8 +157,8 @@ enum Page: String, CaseIterable {
     keys.locked = { [weak self] in self?.recordingLocked ?? false }
     keys.onHold = { [weak self] in self?.gesture($0) }
     keys.bindings = library.preferences.bindings
-    // Shortcuts behave as idle during the countdown: a new take can start at
-    // once, and Escape goes back to the app in front.
+    // Shortcuts behave as idle during the countdown, so the dictation shortcut
+    // arrives as a fresh press and Escape goes back to the app in front.
     keys.phase = { [weak self] in
       guard let self, !self.cancelling else { return .idle }
       return self.phase
@@ -195,7 +195,8 @@ enum Page: String, CaseIterable {
             return
           }
           Task { @MainActor in
-            self?.failRecording("An audio input disconnected. The recording stopped.")
+            // Usually an unrelated device; the recorder decides if ours is gone.
+            self?.recorder.reconnectIfStopped()
           }
         })
     }
@@ -330,8 +331,8 @@ enum Page: String, CaseIterable {
   func gesture(_ effect: HoldEffect) {
     if cancelling {
       // Releasing the hold after clicking cancel must not submit the take.
-      guard effect == .start || effect == .lock else { return }
-      discard()
+      if effect == .start || effect == .lock { keepAndFinish() }
+      return
     }
     switch effect {
     case .start:
@@ -350,10 +351,10 @@ enum Page: String, CaseIterable {
       switch action {
       case .cancel:
         discard()
-        return
-      case .toggle, .lock: discard()  // A new take replaces the cancelled one.
-      case .pause, .recall: return
+      case .toggle, .lock: keepAndFinish()
+      case .pause, .recall: break
       }
+      return
     }
     if action == .recall {
       guard phase == .idle else { return }
@@ -604,6 +605,16 @@ enum Page: String, CaseIterable {
       if retry, let file { process(file) }
     case .idle: break
     }
+  }
+  /// The dictation shortcut during the countdown inserts the take as usual.
+  private func keepAndFinish() {
+    guard phase == .recording || phase == .paused else {
+      keep()
+      return
+    }
+    endCountdown()
+    log(.kept, session: state.id)
+    finish()
   }
   private func endCountdown() {
     countdown = nil
