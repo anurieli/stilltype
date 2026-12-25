@@ -72,6 +72,12 @@ Say the commands in English. The command parser runs before AI cleanup, so you c
 - **Layout** — Say *new line* alone for a single break, at the end of a sentence to leave the cursor on the next line, or twice for a blank line. *Newline*, *next line* and *line break* also work. Say *the word new line* to keep the words. *Bullet point* creates a plain-text bullet.
 - **Corrections** — Say *scratch that* to remove the preceding phrase in the current take. To undo text you already inserted, use **Undo Last Paste** within the undo window.
 
+## Transform a take
+
+While recording hands-free, click the wand button. Recording stops and a small box asks what to do with what you said: *make this a short email*, *bullet points*, *translate to Hebrew*. Press Return to insert the result, or Return on an empty box to insert the take as usual. Esc cancels, with the usual five seconds to keep the recording.
+
+This is the **Reshape** step. It runs on your Mac over a private socket. Download **Gemma 4 · E4B** (4.2 GB) under **Settings → Models** for the best results, especially outside English; Qwen3.5 4B or 2B work if already installed. The model is loaded only while a take is being transformed. History keeps both what you said and the result. Check translations and rewritten facts before sending.
+
 ## Models and writing
 
 **Start with the defaults.** Parakeet TDT 0.6B v3 turns speech into text using Core ML. OpenSpeech applies spoken commands and your dictionary, then Utter Qwen3-1.7B edits the text locally using Metal. The selected cleanup model stays warm between dictations. The default pair took a median **125 ms** for recognition plus cleanup on 13 short recordings on the M3 Ultra. That timing excludes speaking and insertion. [Benchmark and examples](BENCHMARK.md)

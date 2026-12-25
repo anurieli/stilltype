@@ -63,6 +63,9 @@ enum Page: String, CaseIterable {
   /// True while a cancelled take can still be kept. The take holds its phase until then.
   @Published private(set) var cancelling = false
   @Published private(set) var cancelFraction = 0.0
+  /// True while the take waits for the Transform box to be filled in.
+  @Published private(set) var asking = false
+  @Published var ask = "" { didSet { if asking { onHUD(true) } } }
   /// Views show whole seconds, so only a new second redraws them.
   @Published private(set) var elapsedSeconds = 0
   var elapsed: Double = 0 {
@@ -90,6 +93,9 @@ enum Page: String, CaseIterable {
   }
   let keys = Keys(), recorder = Recorder(), speech = SpeechEngine(), cleanup = CleanupEngine(),
     delivery = Delivery()
+  /// Loaded only while a take is being transformed, so it costs no idle memory.
+  let reshaper = CleanupEngine()
+  private var reshapeReady: Task<String, Error>?
   let root: URL, resources: URL, runtime: URL
   var clipboard: ClipboardSink = Clipboard()
   var destinationProvider: () -> Destination? = { AXField().flatMap(Destination.init) }
@@ -368,6 +374,14 @@ enum Page: String, CaseIterable {
       show(result, reason: delivery.lastReason, text: latest.correction ?? latest.clean)
       return
     }
+    if asking {
+      switch action {
+      case .cancel: cancel()
+      case .toggle, .lock: submitTransform()
+      case .pause, .recall: break
+      }
+      return
+    }
     switch action {
     case .toggle:
       if phase == .idle {
@@ -400,6 +414,47 @@ enum Page: String, CaseIterable {
     case .cancel: cancel()
     case .recall: break
     }
+  }
+  var reshapeModel: (name: String, url: URL)? {
+    for file in ReshapeNode.models {
+      guard let model = models.first(where: { $0.file == file }),
+        let url = Files.model(model, resources: resources)
+      else { continue }
+      return (model.name, url)
+    }
+    return nil
+  }
+  /// Stops the take and asks what to do with it. Transcription starts at once and
+  /// the model loads while the request is being typed.
+  func transform() {
+    guard !cancelling, !asking, phase == .recording || phase == .paused else { return }
+    guard let model = reshapeModel else {
+      message = "Download a Gemma or Qwen model in Settings to use Transform."
+      openFromWidget(.settings)
+      return
+    }
+    let engine = reshaper, runtime = runtime
+    reshapeReady = Task {
+      try await engine.prepare(model: model.url, runtime: runtime)
+      return model.name
+    }
+    ask = ""
+    asking = true
+    log(.transformRequested, session: state.id)
+    finish()
+  }
+  /// An empty request inserts the take as usual.
+  func submitTransform() {
+    guard asking, !cancelling else { return }
+    asking = false
+    onHUD(true)
+  }
+  private func endTransform() {
+    asking = false
+    ask = ""
+    reshapeReady?.cancel()
+    reshapeReady = nil
+    Task { await reshaper.stop() }
   }
   private func begin() {
     guard ready, !warming else {
@@ -517,29 +572,52 @@ enum Page: String, CaseIterable {
           output = FormatterEngine.baseline(raw, mode: prefs.mode, terms: terms)
           detail = "Cleanup unavailable · light rules used"
         }
-        let cleanSeconds = uptime - recognized
-        // Finish the work during a countdown, but deliver only if the take is kept.
-        while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
+        var cleanSeconds = uptime - recognized
+        // Finish the work during a countdown or an open Transform box, but
+        // deliver only if the take is kept and the box is submitted.
+        while cancelling || asking { try await Task.sleep(nanoseconds: 30_000_000) }
         guard !output.isEmpty else {
           guard !Task.isCancelled, state.complete(token) else { return }
+          endTransform()
           file = nil
           sync()
           toast("No text to insert", "text.badge.minus")
           return
         }
         if detail != nil { log(.cleanupFallback, session: token) }
+        var final = output, usedModel = model, usedPrompt = prompt
+        var transformFailed = false
+        let request = ask.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let loading = reshapeReady, !request.isEmpty {
+          let started = uptime
+          do {
+            let name = try await loading.value
+            final = try await reshaper.reshape(output, request: request)
+            usedModel = ReshapeNode.name + " · " + name
+            usedPrompt = ReshapeNode.prompt + "\nRequest: " + request
+            log(.transformed, session: token, seconds: uptime - started)
+          } catch {
+            try Task.checkCancellation()
+            transformFailed = true
+            log(.transformFailed, session: token, errorCode: (error as NSError).code)
+          }
+          cleanSeconds += uptime - started
+          // A cancel pressed while the model was working still applies.
+          while cancelling { try await Task.sleep(nanoseconds: 30_000_000) }
+        }
         let target = try await currentDestination()
         guard !Task.isCancelled, state.complete(token) else { return }
         // Capture and insert without yielding back to the main run loop, so
         // the focused field and selection are as recent as possible.
+        endTransform()
         let result = delivery.send(
-          output, id: token, to: target, clipboard: clipboard, now: uptime,
+          final, id: token, to: target, clipboard: clipboard, now: uptime,
           countdown: prefs.undoSeconds)
         var e = Entry(
-          raw: raw, clean: output, model: detail.map { model + " · " + $0 } ?? model,
+          raw: raw, clean: final, model: detail.map { usedModel + " · " + $0 } ?? usedModel,
           mode: prefs.mode, profile: profile, application: app, seconds: duration,
           asrSeconds: recognized - started, cleanSeconds: cleanSeconds, dictionary: terms,
-          instruction: prompt)
+          instruction: usedPrompt)
         e.id = token
         if prefs.keepAudio {
           let name = e.id.uuidString + ".wav"
@@ -554,7 +632,12 @@ enum Page: String, CaseIterable {
         notice = detail ?? ""
         sync()
         log(.delivery, session: token, seconds: e.cleanSeconds, model: model, outcome: delivery.lastReason.rawValue)
-        show(result, reason: delivery.lastReason, text: output)
+        show(result, reason: delivery.lastReason, text: final)
+        if transformFailed, !receipt.isEmpty {
+          receipt = "Couldn't transform · kept as spoken"
+          receiptUntil = max(receiptUntil, uptime + 3)
+          onHUD(true)
+        }
       } catch {
         guard state.id == token else { return }
         handedBack = true
@@ -631,6 +714,7 @@ enum Page: String, CaseIterable {
     let receipt = discardReceipt
     discardReceipt = ("Cancelled", "xmark")
     endCountdown()
+    endTransform()
     log(.cancelled, session: token)
     inFlight?.cancel()
     recorder.stop()
@@ -759,5 +843,6 @@ enum Page: String, CaseIterable {
     keys.stop()
     discard()
     await cleanup.stop()
+    await reshaper.stop()
   }
 }

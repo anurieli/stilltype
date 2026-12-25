@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Add **Transform** to the hands-free recording widget. It stops the take, opens a small box for what to do with it ("make this an email", "bullet points", "translate to Hebrew"), and Return inserts the result. Return on an empty box inserts the take as usual.
+- Add the Reshape AI node, which runs on a local model with no network access. It uses Gemma 4 E4B when downloaded (Settings, 4.2 GB), otherwise Qwen3.5 4B or 2B. The model loads only while a take is being transformed.
+
 ## 1.6.10
 
 - Use far less CPU while recording: about 3% of one core instead of about 117% in our release-build test on an M3 Ultra. The widget waveform looks the same but no longer redraws the whole app.

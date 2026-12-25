@@ -26,5 +26,12 @@
     "bytes": 1417754272,
     "sha256": "be8d99f4659337227885b1708d4a0f0a64f634ca061fe8e2d445ffe49c3b1b0d",
     "url": "https://huggingface.co/hpal007/utter-dictation-cleanup-GGUF/resolve/68bbbf5589c85cbb18818c3a0609cfc90eb63dd5/utter-dictation-cleanup-qwen-q6_k.gguf?download=true"
+  },
+  {
+    "name": "Gemma 4 \u00b7 E4B",
+    "file": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+    "bytes": 4215695776,
+    "sha256": "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3",
+    "url": "https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF/resolve/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf?download=true"
   }
 ]
