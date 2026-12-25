@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.10
+
+- Use far less CPU while recording: about 3% of one core instead of about 117% in our release-build test on an M3 Ultra. The widget waveform looks the same but no longer redraws the whole app.
+- Redraw less while idle.
+- Average the CPU meter over a full minute from the start, so loading the models at launch does not show red.
+
 ## 1.6.9
 
 - Keep recording when a Bluetooth microphone changes mode or another audio device disconnects. The app reconnects to the current microphone and continues the same take.
