@@ -29,18 +29,27 @@ struct UsageTests {
     var h = UsageHistory(window: 60)
     h.record([.init(id: "a", memory: 1, cpuSeconds: 500)], at: 0)
     #expect(h.cpuPercent == 0)
-    h.record([.init(id: "a", memory: 1, cpuSeconds: 510)], at: 10)
+    for t in stride(from: 10.0, through: 60, by: 10) {
+      h.record([.init(id: "a", memory: 1, cpuSeconds: 500 + t)], at: t)
+    }
     #expect(h.cpuPercent == 100)
-    for t in stride(from: 20.0, through: 80, by: 10) {
-      h.record([.init(id: "a", memory: 1, cpuSeconds: 510)], at: t)
+    for t in stride(from: 70.0, through: 120, by: 10) {
+      h.record([.init(id: "a", memory: 1, cpuSeconds: 560)], at: t)
     }
     #expect(h.cpuPercent == 0)
   }
-  @Test func cpuCountsNewWorkersAndSurvivesTheirExit() {
+  @Test func aShortBurstAfterLaunchIsNotHigh() {
     var h = UsageHistory()
+    h.record([.init(id: "a", memory: 1, cpuSeconds: 0)], at: 0)
+    h.record([.init(id: "a", memory: 1, cpuSeconds: 6)], at: 5)
+    #expect(h.cpuPercent == 10)
+    #expect(UsageLimit.cpu.level(h.cpuPercent) == .normal)
+  }
+  @Test func cpuCountsNewWorkersAndSurvivesTheirExit() {
+    var h = UsageHistory(window: 20)
     h.record([.init(id: "a", memory: 1, cpuSeconds: 1)], at: 0)
     h.record([.init(id: "a", memory: 1, cpuSeconds: 1), .init(id: "w", memory: 1, cpuSeconds: 5)], at: 10)
-    #expect(h.cpuPercent == 50)
+    #expect(h.cpuPercent == 25)
     h.record([.init(id: "a", memory: 1, cpuSeconds: 1)], at: 20)
     #expect(h.cpuPercent == 25)
   }

@@ -47,8 +47,9 @@ public struct UsageHistory: Sendable {
   public init(window: Double = 60) { self.window = window }
 
   public var cpuPercent: Double {
-    guard let first = points.first, let last = points.last, last.time > first.time else { return 0 }
-    return (last.spent - first.spent) / (last.time - first.time) * 100
+    guard let first = points.first, let last = points.last else { return 0 }
+    // Always divide by a full window, so loading models at launch is not an alarm.
+    return (last.spent - first.spent) / max(window, last.time - first.time) * 100
   }
   public mutating func record(_ processes: [ProcessUsage], at time: Double) {
     guard !processes.isEmpty else { return }

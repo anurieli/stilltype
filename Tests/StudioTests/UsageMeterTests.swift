@@ -31,6 +31,22 @@ struct UsageMeterTests {
     let spent = second.cpuSeconds - first.cpuSeconds
     #expect(spent > 0.3 && spent < 1.5)
   }
+  @MainActor @Test func levelsAndRepeatedChecksDoNotRedrawTheApp() {
+    let studio = Studio()
+    studio.refreshPermissions()
+    var redraws = 0
+    let watch = studio.objectWillChange.sink { redraws += 1 }
+    studio.refreshPermissions()
+    for i in 1...10 {
+      studio.meter.add(Double(i) / 10)
+      studio.elapsed = Double(i) * 0.09
+    }
+    #expect(redraws == 0)
+    #expect(studio.meter.levels.count == 20 && studio.meter.levels.last == 1)
+    studio.elapsed = 1.1
+    #expect(redraws == 1 && studio.elapsedSeconds == 1)
+    watch.cancel()
+  }
   @MainActor @Test func meterIsTheLastMenuItem() throws {
     let delegate = AppDelegate(studio: Studio())
     let menu = delegate.makeStatusMenu()
