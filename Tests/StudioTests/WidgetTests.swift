@@ -25,6 +25,7 @@ extension DesktopTests {
       delegate.hud.isReleasedWhenClosed = false
       delegate.hud.isOpaque = false
       delegate.hud.backgroundColor = .clear
+      delegate.hud.alphaValue = 0  // Keep the test widget off the user's screen.
       delegate.hud.contentView = WidgetHost(rootView: Indicator(s: s))
       delegate.window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 200, height: 80), styleMask: [.titled, .closable],
