@@ -153,7 +153,7 @@ private struct Desk: View {
                 s.phase == .idle
                   ? (s.warming
                     ? "Warming up" : !s.mic || !s.keysReady ? "Finish setup" : "Ready to dictate")
-                  : s.phase.rawValue.capitalized
+                  : s.cancelling ? "Cancelling" : s.phase.rawValue.capitalized
               ).font(.system(size: 34, weight: .regular, design: .serif))
               Text(
                 s.keys.usesHold
@@ -166,7 +166,7 @@ private struct Desk: View {
               for n in 0..<30 {
                 let x = Double(n) / 29
                 let envelope = sin(x * .pi)
-                let active = s.phase == .recording
+                let active = s.phase == .recording && !s.cancelling
                 let h =
                   3
                   + (active
@@ -182,20 +182,26 @@ private struct Desk: View {
           }
           Divider().overlay(.white.opacity(0.2))
           HStack {
-            Button {
-              s.act(.toggle)
-            } label: {
-              Label(
-                s.phase == .idle ? "Record here" : "Finish",
-                systemImage: s.phase == .idle ? "mic.fill" : "stop.fill")
-            }.disabled(!s.ready || [.transcribing, .cleaning].contains(s.phase)).buttonStyle(
-              .borderedProminent
-            ).tint(mint).foregroundStyle(ink)
-            if s.phase == .recording || s.phase == .paused {
-              Button(s.phase == .paused ? "Resume" : "Pause") { s.act(.pause) }.buttonStyle(
-                .bordered)
+            if s.cancelling {
+              Button("Keep this recording") { s.keep() }.buttonStyle(.borderedProminent)
+                .tint(mint).foregroundStyle(ink)
+              Button("Discard now") { s.discard() }.buttonStyle(.bordered)
+            } else {
+              Button {
+                s.act(.toggle)
+              } label: {
+                Label(
+                  s.phase == .idle ? "Record here" : "Finish",
+                  systemImage: s.phase == .idle ? "mic.fill" : "stop.fill")
+              }.disabled(!s.ready || [.transcribing, .cleaning].contains(s.phase)).buttonStyle(
+                .borderedProminent
+              ).tint(mint).foregroundStyle(ink)
+              if s.phase == .recording || s.phase == .paused {
+                Button(s.phase == .paused ? "Resume" : "Pause") { s.act(.pause) }.buttonStyle(
+                  .bordered)
+              }
+              if s.phase != .idle { Button("Cancel") { s.act(.cancel) }.buttonStyle(.bordered) }
             }
-            if s.phase != .idle { Button("Cancel") { s.act(.cancel) }.buttonStyle(.bordered) }
             Spacer()
             Text(s.receipt.isEmpty ? "Parakeet v3" : s.receipt).font(.caption.monospaced())
           }

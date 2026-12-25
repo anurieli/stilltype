@@ -93,6 +93,13 @@ struct SessionTests {
     #expect((s.complete(id)) == true)
     #expect((s.complete(id)) == false)
   }
+  @Test func cancelCountdownSkipsMisfiresAndRunsFiveSeconds() {
+    #expect(!CancelCountdown.applies(to: 1.9) && CancelCountdown.applies(to: 2))
+    let countdown = CancelCountdown(at: 10)
+    #expect(countdown.fraction(at: 10) == 0 && countdown.fraction(at: 12.5) == 0.5)
+    #expect(!countdown.expired(at: 14.9) && countdown.expired(at: 15))
+    #expect(countdown.fraction(at: 20) == 1)
+  }
   @Test func cancellationInvalidatesEachStage() {
     for p in [Phase.recording, .paused, .transcribing, .cleaning] {
       var s = Session()

@@ -79,7 +79,9 @@ struct Indicator: View {
   @ObservedObject var s: Studio
   var body: some View {
     Group {
-      if s.phase == .idle && !s.previewText.isEmpty {
+      if s.cancelling {
+        cancelling
+      } else if s.phase == .idle && !s.previewText.isEmpty {
         preview
       } else if s.phase == .idle && s.receipt.isEmpty && s.widgetHovered {
         HStack(spacing: 0) {
@@ -165,6 +167,32 @@ struct Indicator: View {
       Button("Quit OpenSpeech") { NSApp.terminate(nil) }
     }.foregroundStyle(.white).preferredColorScheme(.dark).frame(
       maxWidth: .infinity, maxHeight: .infinity)
+  }
+  /// The pill fills from the left; the take is discarded when it is full.
+  private var cancelling: some View {
+    HStack(spacing: 10) {
+      Text("Cancelling").font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white.opacity(0.85))
+      Button {
+        s.keep()
+      } label: {
+        Text("Keep this recording").font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(night).padding(.horizontal, 10).frame(height: 24)
+          .background(jade, in: Capsule()).contentShape(Capsule())
+      }.help("Stop cancelling and keep what you said")
+    }.buttonStyle(.plain).lineLimit(1).fixedSize()
+      .padding(.leading, 14).padding(.trailing, 5).frame(height: 34)
+      .background {
+        ZStack(alignment: .leading) {
+          night
+          GeometryReader { box in
+            cancelRed.opacity(0.38).frame(width: box.size.width * s.cancelFraction)
+              .animation(.linear(duration: 0.1), value: s.cancelFraction)
+          }
+        }.clipShape(Capsule()).accessibilityHidden(true)
+      }
+      .overlay(
+        Capsule().stroke(.white.opacity(0.18), lineWidth: 0.8).allowsHitTesting(false))
   }
   private var cancelButton: some View {
     Button {

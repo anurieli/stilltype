@@ -98,7 +98,8 @@ import SwiftUI
       guard let self else { return }
       if self.item.isVisible != self.studio.showsMenuIcon { self.item.isVisible = self.studio.showsMenuIcon }
       self.item.button?.image = NSImage(
-        systemSymbolName: self.studio.phase == .recording ? "waveform.circle.fill" : "waveform",
+        systemSymbolName: self.studio.phase == .recording && !self.studio.cancelling
+          ? "waveform.circle.fill" : "waveform",
         accessibilityDescription: "OpenSpeech")
       self.item.menu?.item(at: 2)?.isEnabled = !self.studio.library.entries.isEmpty
       if let undo = self.item.menu?.item(withTitle: "Undo Last Paste") {
@@ -173,6 +174,8 @@ import SwiftUI
         ? NSSize(width: 134, height: 40) : NSSize(width: 54, height: 20)
     } else if studio.phase == .idle && studio.receipt == "Pasted" {
       size = NSSize(width: 96, height: 40)
+    } else if studio.cancelling {
+      size = NSSize(width: 252, height: 42)
     } else if studio.phase == .recording || studio.phase == .paused {
       size = NSSize(width: studio.recordingLocked ? 218 : 181, height: 42)
     } else {
