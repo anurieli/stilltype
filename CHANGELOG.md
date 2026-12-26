@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+- Keep shortcuts working after an update. Builds are now signed with one stable local identity, so macOS keeps the Accessibility and Microphone approvals. Moving to this version from an earlier one needs approval one last time.
+- Make Enable work when System Settings already shows OpenSpeech as on. The app clears its own outdated approval before asking again.
+- Send Keyboard to Accessibility when that is the missing permission, instead of an Input Monitoring list without OpenSpeech in it.
+
 ## 1.7.0
 
 - Add **Transform** to the hands-free recording widget. It stops the take, opens a small box for what to do with it ("make this an email", "bullet points", "translate to Hebrew"), and Return inserts the result. Return on an empty box inserts the take as usual.
