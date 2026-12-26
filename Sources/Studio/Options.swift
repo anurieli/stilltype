@@ -20,7 +20,11 @@ struct Options: View {
             heading("Permissions")
             permission("Microphone", s.mic, "Capture audio from the selected system input.")
             permission("Accessibility", s.access, "Insert text at the active cursor and undo in that field.")
-            permission("Keyboard", s.keysReady, "Use your shortcuts while another app is active.")
+            permission(
+              "Keyboard", s.keysReady,
+              s.access
+                ? "Use your shortcuts while another app is active."
+                : "Turns on with Accessibility.")
             Divider()
             Toggle("Show menu bar icon", isOn: Binding(get: { s.showsMenuIcon }, set: {
               s.library.preferences.showMenuBarIcon = $0

@@ -132,7 +132,7 @@ Only optional model downloads need internet access after installation. The app v
 | Symptom | What to do |
 |---|---|
 | Holding ⌥⌘ does nothing | Hold both keys until the waveform appears. Confirm all three rows in **Settings → General** are enabled. Check **Settings → Shortcuts** for changes or conflicts. |
-| OpenSpeech is already enabled but shortcuts fail after updating | Quit OpenSpeech. In **Privacy & Security → Accessibility**, remove the old OpenSpeech entry and use **+** to add the copy in Applications. Turn it on and reopen the app. Ad-hoc builds can require fresh approval. |
+| OpenSpeech is already enabled but shortcuts fail after updating | Quit OpenSpeech. In **Privacy & Security → Accessibility**, remove the old OpenSpeech entry and use **+** to add the copy in Applications. Turn it on and reopen the app. From 1.7.1, **Settings → Enable** clears the outdated entry for you. Ad-hoc builds need fresh approval after every update; builds signed with the same identity do not. |
 | No speech is detected | Check **System Settings → Sound → Input**. Speak and confirm the input meter moves. Verify the app’s Microphone permission. |
 | A preview appears instead of a paste | Click an editable field and press **⌃⌘V**. If the app cannot verify the field, use **Copy** and paste manually. Some web editors expose limited accessibility information. |
 | A model won’t load | Check free space and open **Settings → Models → Retry model preparation** if shown. For a failed optional download, reconnect and retry or select bundled Utter. Verbatim can run with speech recognition alone. |
@@ -179,7 +179,7 @@ The optional local diagnostics contain event times, matched actions, model ident
 
 ## Build and verify
 
-The source uses Swift Package Manager with a pinned FluidAudio commit. This release was built on arm64 macOS 27.2.1 with Swift 6.4.4 and Apple Command Line Tools. Minimum deployment target is macOS 15. The app is locally ad-hoc signed. The delivered copy has not been Developer ID signed or notarized.
+The source uses Swift Package Manager with a pinned FluidAudio commit. This release was built on arm64 macOS 27.2.1 with Swift 6.4.4 and Apple Command Line Tools. Minimum deployment target is macOS 15. The builder signs with a self-signed local identity. The app has not been Developer ID signed or notarized.
 
 From this source directory, use a cache and output path you own. The first build needs network access for pinned source, runtime and model files.
 
@@ -189,7 +189,7 @@ python3 Scripts/fixtures.py "$PWD/Verification"
 swift test -c release --scratch-path "$PWD/.cache/build"
 ```
 
-The builder verifies the runtime archive and model files, collects the required dylibs, compiles the worker supervisor, generates the icon, and signs and verifies the app. Set `--identity` to an available code-signing identity for a separately signed build. Xcode can open Package.swift. Use the packaging command to produce a standalone app with weights and runtime.
+The builder verifies the runtime archive and model files, collects the required dylibs, compiles the worker supervisor, generates the icon, and signs and verifies the app. By default it signs with a self-signed identity that it creates on first use in `~/.config/openspeech-signing`, in its own keychain. macOS ties Accessibility approval to the signature, so reusing this identity keeps shortcuts working across builds. Keep that folder private and back it up: losing it means approving the app once more. Set `--identity` to another code-signing identity, or to `-` for an ad-hoc build. Xcode can open Package.swift. Use the packaging command to produce a standalone app with weights and runtime.
 
 For a repeatable, silent capture-to-insertion check, set APP to the built app. This exercises the production audio graph using a muted player, pause/resume, both models, actual NSTextView editing, undo, recall, a private clipboard and persistent history.
 

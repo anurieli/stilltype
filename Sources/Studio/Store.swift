@@ -288,17 +288,22 @@ enum Page: String, CaseIterable {
         }
         return
       }
-    case "Accessibility":
-      _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-    default: _ = CGRequestListenEventAccess()
+    default: break
     }
-    let anchor =
-      ["Microphone": "Microphone", "Accessibility": "Accessibility", "Keyboard": "ListenEvent"][
-        kind] ?? "Accessibility"
-    if let url = URL(
-      string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + anchor)
-    {
-      NSWorkspace.shared.open(url)
+    let request = PermissionRequest(kind, access: AXIsProcessTrusted())
+    Task {
+      await Task.detached { request.clearStaleApprovals() }.value
+      switch request.anchor {
+      case "Accessibility":
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+      case "ListenEvent": _ = CGRequestListenEventAccess()
+      default: break
+      }
+      if let url = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + request.anchor)
+      {
+        NSWorkspace.shared.open(url)
+      }
     }
   }
   func learn(_ action: Action) {

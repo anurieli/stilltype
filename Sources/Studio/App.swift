@@ -142,7 +142,7 @@ import SwiftUI
       let requestKeyboard = {
         self.studio.refreshPermissions()
         if !self.studio.access {
-          _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+          self.studio.permissions("Accessibility")
         } else if !self.studio.keysReady {
           self.studio.permissions("Keyboard")
         }
